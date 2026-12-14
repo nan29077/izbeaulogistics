@@ -17,7 +17,8 @@ function node(...args) {
 node("scripts/setup.mjs");
 try {
   node("kit/preview.mjs", "start");
-  node("tests/browser.mjs", process.argv[2] || "e2e");
+  if (process.argv[2] === "walkthrough") node("tests/walkthrough.mjs");
+  else node("tests/browser.mjs", process.argv[2] || "e2e");
 } finally {
   node("kit/preview.mjs", "stop");
 }
