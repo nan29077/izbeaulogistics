@@ -321,8 +321,7 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     from: c?.location,
     to:
       data.locations.find(
-        (l) =>
-          data.places[l]?.center === (doc?.dest || doc?.center || "1센터"),
+        (l) => data.places[l]?.center === (doc?.dest || doc?.center || "1센터"),
       ) || "A-03-02",
     center:
       name === "센터 이송"
@@ -347,7 +346,14 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     brand: data.brands,
     worker: data.workers,
     fromWorker: data.workers,
-    center: data.centers.map((c) => ({ id: c.id, name: c.name })),
+    center: data.centers
+      .filter(
+        (c) =>
+          name !== "위치 등록" ||
+          !data.me.centers?.includes ||
+          data.me.centers.includes(c.id),
+      )
+      .map((c) => ({ id: c.id, name: c.name })),
     box: boxes.map((x) => ({ id: x.id, name: x.id + " · " + x.qty + "개" })),
     item: data.items.map((x) => ({
       id: x.id,
@@ -566,7 +572,9 @@ function Orders({ data, run, warn }) {
             );
             if (!channel) return;
             const order = await askText(
-              "표준 순서(" + standard + ")대로 파일의 열 제목을 쉼표로 입력하세요.",
+              "표준 순서(" +
+                standard +
+                ")대로 파일의 열 제목을 쉼표로 입력하세요.",
               header.join(","),
             );
             if (channel && order)
@@ -602,7 +610,9 @@ function Orders({ data, run, warn }) {
             value={list[i].join(",")}
             onChange={(e) => {
               map("");
-              set(list.map((r, j) => (i === j ? e.target.value.split(",") : r)));
+              set(
+                list.map((r, j) => (i === j ? e.target.value.split(",") : r)),
+              );
             }}
           />
         </div>
@@ -647,7 +657,9 @@ function Orders({ data, run, warn }) {
             if (r) {
               set(
                 list.filter(
-                  (_, i) => parsed[i].error && parsed[i].error !== "옵션 또는 소유자 확인",
+                  (_, i) =>
+                    parsed[i].error &&
+                    parsed[i].error !== "옵션 또는 소유자 확인",
                 ),
               );
               map("");
@@ -853,7 +865,10 @@ export default function Work(props) {
                 onClick={async () => {
                   const auth = await authPrompt(me);
                   if (auth !== null)
-                    run(u.disabled ? "해제" : "정지", { id: u.id, confirm: auth });
+                    run(u.disabled ? "해제" : "정지", {
+                      id: u.id,
+                      confirm: auth,
+                    });
                 }}
               >
                 {u.disabled ? "해제" : "정지"}

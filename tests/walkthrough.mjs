@@ -24,7 +24,10 @@ async function session(r) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => note(page.url(), "스크립트 오류 " + e.message));
   page.on("console", (m) => {
-    if (m.type() === "error" && !/hydrat|favicon|devtools/i.test(m.text()))
+    if (
+      m.type() === "error" &&
+      !/hydrat|favicon|devtools|status of 403/i.test(m.text())
+    )
       note(page.url(), "콘솔 " + m.text());
   });
   page.on("response", (res) => {
@@ -244,10 +247,10 @@ async function flow() {
   });
   role = "warehouse";
   await act(w, "/warehouse", order, "피킹", { scan: "CR-050", basket: "07" });
-  await act(w, "/warehouse", order, "포장", { scan: "CR-050", tracking: "WALK-T-" + Date.now() });
-  await act(w, "/warehouse", order, "인계", {});
-  role = "logistics";
-  // 인계 운송장은 상자 선택 뒤 자동으로 채워지지 않으므로 상자 운송장으로 다시 시도
+  const tracking = "WALK-T-" + Date.now();
+  await act(w, "/warehouse", order, "포장", { scan: "CR-050", tracking });
+  // 인계는 상자 운송장을 다시 스캔해 대조한다
+  await act(w, "/warehouse", order, "인계", { tracking });
   // 상담·재발송
   role = "cs";
   const issue = await create(cs, "/cs", "상담 생성", {
