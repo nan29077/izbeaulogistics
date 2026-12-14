@@ -146,9 +146,10 @@ try {
   for (const r of users) {
     await login(r);
     const k = await page.locator(".kpis strong").allTextContents();
+    // 지표는 실제 원장에서 계산하므로 같은 세션의 조회 결과와 대조한다
     assert.deepEqual(
       k,
-      r.sampleKpis.map((x) => x.value),
+      (await post("조회")).kpis.map((x) => x.value),
     );
     await shot(r.screen);
     await page.reload();
