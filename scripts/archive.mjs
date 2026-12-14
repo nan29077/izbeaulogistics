@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import pg from "pg";
 import { transaction, init, migrate, connect } from "../lib/db.mjs";
 import { stock, check } from "../lib/core.mjs";
+import { load, save } from "../lib/store.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 export function seal(data, password) {
@@ -117,9 +118,16 @@ async function restoreDatabase(buffer, password) {
         "insert into iz41.receipts(space,actor,request,result) values('restore',$1,$2,$3)",
         [r.actor, r.request, r.result],
       );
+    // 복원 DB도 문서별 테이블로 나눈 뒤 다시 읽어 대조한다
+    await save(db, "restore", structuredClone(state), null);
     const saved = (
-      await db.query("select data from iz41.state where id='restore'")
-    ).rows[0].data;
+      await load(
+        db,
+        "restore",
+        (await db.query("select data from iz41.state where id='restore'"))
+          .rows[0].data,
+      )
+    ).s;
     assert.deepEqual(totals(saved), totals(state));
     await db.query("COMMIT");
     return {

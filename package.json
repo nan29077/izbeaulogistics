@@ -17,7 +17,8 @@
     "test:production": "node tests/production.mjs",
     "import:preview": "node scripts/import.mjs",
     "backup": "node scripts/archive.mjs backup",
-    "restore": "node scripts/archive.mjs restore"
+    "restore": "node scripts/archive.mjs restore",
+    "split": "node scripts/split.mjs"
   },
   "dependencies": {
     "next": "^16.2.0",
