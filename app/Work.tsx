@@ -10,6 +10,10 @@ const labels = {
   dest: "도착 센터",
   zone: "구역",
   fromWorker: "기존 담당",
+  mergeOrders: "함께 담을 주문 (쉼표 구분)",
+  columns: "파일 열 제목 11개 (표준 순서, 쉼표 구분)",
+  mergedBox: "합포장 상자",
+  order: "연결 주문",
   centers: "보관 센터 (쉼표 구분)",
   contractActions: "허용 업무 (쉼표 구분, 비우면 역할 전체)",
   outside: "계약 센터 밖",
@@ -444,8 +448,21 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     </div>
   );
 }
+const standard =
+  "화주 ID, 판매처, 주문번호, 행 번호, 외부 옵션, 수량, 결제(확인), 시연 배송지, 버전, 셀러, 방송";
 function Orders({ data, run, warn }) {
-  const [list, set] = useState<any[]>([]);
+  const [raw, set] = useState<any[]>([]),
+    [header, head] = useState<string[]>([]),
+    [mapping, map] = useState("");
+  // 저장한 채널 매핑이 있으면 파일의 열 제목으로 표준 순서를 맞춘다
+  const columns = data.mappings[mapping]?.columns;
+  const index = columns
+    ? columns.map((c) => header.findIndex((h) => String(h).trim() === c))
+    : null;
+  const missing = index ? columns.filter((_, i) => index[i] < 0) : [];
+  const list = index
+    ? raw.map((r) => index.map((i) => (i < 0 ? "" : r[i])))
+    : raw;
   const parsed = list.map(
     ([
       brand,
@@ -510,15 +527,50 @@ function Orders({ data, run, warn }) {
         주문 양식 다운로드
       </a>
       <p>
-        화주 ID, 판매처, 주문번호, 행 번호, 외부 옵션, 수량, 결제(확인), 시연
-        배송지, 버전, 셀러, 방송 순서입니다. 첫 행은 제목입니다.
+        기본 열 순서는 {standard}입니다. 첫 행은 제목입니다. 판매처마다 열
+        순서가 다르면 열 매핑을 선택하세요.
       </p>
+      <label>
+        열 매핑
+        <select value={mapping} onChange={(e) => map(e.target.value)}>
+          <option value="">기본 순서</option>
+          {Object.keys(data.mappings).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
+      {header.length > 0 && (
+        <button
+          type="button"
+          className="soft"
+          onClick={() => {
+            const channel = prompt(
+              "이 파일의 열 제목을 표준 순서로 저장합니다. 매핑 이름(판매처)을 입력하세요.",
+            );
+            const order = prompt(
+              "표준 순서(" + standard + ")대로 파일의 열 제목을 쉼표로 입력하세요.",
+              header.join(","),
+            );
+            if (channel && order)
+              run("채널 매핑", { channel, columns: order }).then(
+                (r) => r && map(channel),
+              );
+          }}
+        >
+          열 매핑 저장
+        </button>
+      )}
+      {missing.length > 0 && (
+        <p className="notice">파일에 없는 열 · {missing.join(", ")}</p>
+      )}
       <input
         type="file"
         accept=".csv,.xlsx"
         onChange={async (e) => {
           try {
-            set((await readRows(e.target.files![0])).slice(1));
+            const rows = await readRows(e.target.files![0]);
+            head((rows[0] || []).map(String));
+            set(rows.slice(1));
           } catch {
             warn("파일을 읽을 수 없습니다");
           }
@@ -530,9 +582,10 @@ function Orders({ data, run, warn }) {
           <input
             aria-label="오류 행 수정"
             value={list[i].join(",")}
-            onChange={(e) =>
-              set(list.map((r, j) => (i === j ? e.target.value.split(",") : r)))
-            }
+            onChange={(e) => {
+              map("");
+              set(list.map((r, j) => (i === j ? e.target.value.split(",") : r)));
+            }}
           />
         </div>
       ))}
@@ -543,10 +596,47 @@ function Orders({ data, run, warn }) {
             const r = await run("일괄 주문", {
               rows: parsed.filter((x) => !x.error),
             });
-            if (r) set(list.filter((_, i) => parsed[i].error));
+            if (r) {
+              set(list.filter((_, i) => parsed[i].error));
+              map("");
+            }
           }}
         >
           정상 행 반영
+        </button>
+      )}
+      {parsed.some((x) => x.error === "옵션 또는 소유자 확인") && (
+        <button
+          className="soft"
+          onClick={async () => {
+            const rows = list
+              .map((r, i) => [r, parsed[i]] as const)
+              .filter(([, x]) => x.error === "옵션 또는 소유자 확인")
+              .map(([r]) => ({
+                brand: r[0],
+                channel: r[1],
+                external: r[2],
+                line: r[3] || "1",
+                option: r[4],
+                qty: r[5],
+                paid: r[6] === "확인" ? "확인" : "미확인",
+                address: r[7],
+                version: r[8],
+                seller: r[9],
+                broadcast: r[10],
+              }));
+            const r = await run("일괄 보류", { rows });
+            if (r) {
+              set(
+                list.filter(
+                  (_, i) => parsed[i].error && parsed[i].error !== "옵션 또는 소유자 확인",
+                ),
+              );
+              map("");
+            }
+          }}
+        >
+          미등록 옵션 행 보류 후 매칭
         </button>
       )}
     </details>
@@ -567,7 +657,8 @@ export default function Work(props) {
   const [camera, cam] = useState(false),
     [report, stats] = useState<any[]>([]);
   const [sku, setSku] = useState(items[0]?.id),
-    [recommend, recalc] = useState<any>(null);
+    [recommend, recalc] = useState<any>(null),
+    [route, setRoute] = useState<any>(null);
   const input = useRef<HTMLInputElement>(null);
   const d = docs.find((x) => x.id === id),
     p = items.find((x) => x.id === (d?.item || sku)) || items[0];
@@ -613,6 +704,9 @@ export default function Work(props) {
       ...docs.map((r) => r.kind),
       ...(!me.viewer ? ["알림"] : []),
       ...(!me.partner ? ["내 업무", "배치도", "발주 추천"] : []),
+      ...(me.admin || ["logistics", "warehouse"].includes(me.template)
+        ? ["피킹 동선"]
+        : []),
       ...(me.admin ? ["계정·권한", "계약", "연동", "감사"] : []),
       "보고서",
       "업무 비서",
@@ -1118,6 +1212,67 @@ export default function Work(props) {
               )}
             </div>
           ))}
+        </section>
+      ) : work === "피킹 동선" ? (
+        <section className="panel">
+          <h2>일괄 피킹 동선 · 선기한·선입 순서</h2>
+          <form
+            className="actions"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = values(e);
+              const r = await run("피킹 동선", { until: f.until });
+              if (r) setRoute(r);
+            }}
+          >
+            <label>
+              출고 마감까지
+              <input name="until" type="datetime-local" />
+            </label>
+            <button className="btn">동선 만들기</button>
+          </form>
+          {route && (
+            <>
+              <p>
+                주문 {route.orders}건 · {route.units}개 · 정지 위치{" "}
+                {route.route.length}곳
+              </p>
+              <h3>바구니</h3>
+              <div className="actions">
+                {route.baskets.map((b) => (
+                  <button
+                    key={b.id}
+                    className="soft"
+                    onClick={() => open("상세", b.id)}
+                  >
+                    바구니 {b.basket} · {b.id} · {b.qty}개
+                  </button>
+                ))}
+              </div>
+              <h3>이동 순서</h3>
+              {route.route.map((x, i) => (
+                <div key={i} className="line">
+                  <strong>
+                    {i + 1}. {x.location}
+                  </strong>
+                  <span>
+                    {x.name} / {x.sku} · LOT {x.lot}
+                    {x.expiry && " · " + x.expiry} · {x.qty}개 ·{" "}
+                    {x.orders
+                      .map((o) => "바구니 " + o.basket + " " + o.qty + "개")
+                      .join(", ")}
+                  </span>
+                </div>
+              ))}
+              {route.short.length > 0 && (
+                <p className="notice">
+                  담당 센터·구역 안 재고 부족 ·{" "}
+                  {route.short.map((x) => x.id + " " + x.qty + "개").join(", ")}
+                </p>
+              )}
+              {!route.orders && <p>마감 안에 피킹할 예약 주문이 없습니다.</p>}
+            </>
+          )}
         </section>
       ) : direct && p ? (
         <>
