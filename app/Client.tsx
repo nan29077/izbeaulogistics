@@ -122,6 +122,9 @@ function Password({
 }
 function Login({ demo, run }) {
   const email = useRef<HTMLInputElement>(null);
+  // 화면 스크립트가 연결되기 전 누른 버튼은 아무 동작도 하지 않으므로 준비 후 활성화한다
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   return (
     <main className="login">
       <div className="scene" />
@@ -171,6 +174,8 @@ function Login({ demo, run }) {
                 <button
                   className="soft"
                   key={x.id}
+                  type="button"
+                  disabled={!ready}
                   onClick={() => run("시연", { id: x.id })}
                 >
                   {x.button}
