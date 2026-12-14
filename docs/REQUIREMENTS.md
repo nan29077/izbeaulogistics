@@ -125,7 +125,7 @@ app/Forms.tsx, lib/auth.mjs · tests/browser.mjs · 세부 검수는 QA 및 PROG
 
 ## P06 · 공통 대시보드 — 어느 화면에서도 내 역할과 소속을 확인합니다
 
-app/Client.tsx, app/Dashboard.tsx, app/dashboard.css, app/Work.tsx, lib/service.mjs, lib/overview.mjs · tests/browser.mjs, tests/dashboard.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
+app/Client.tsx, app/Dashboard.tsx, app/dashboard.css, app/Work.tsx, lib/service.mjs, lib/dashboard.mjs, lib/overview.mjs · tests/browser.mjs, tests/dashboard.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 - P06-01　모든 계정에 같은 배치를 적용하고 권한에 맞는 메뉴만 노출합니다. 아래는 라온뷰티의 브랜드 관리자가 입고 차이와 고객 문의를 확인하는 예시입니다.
 - P06-02　**화면 예시** / 상단에는 현재 소속, 프로필 이미지, 이름과 브랜드 관리자 역할을 표시합니다. 왼쪽 메뉴 하단의 메인으로와 로그아웃은 고정합니다. 본문은 실제 입고 980개, 출고 320개, 보유 660개, 추가 판매 가능 442개와 확인 요청을 표시합니다.
@@ -159,7 +159,7 @@ app/layout.tsx · tests/browser.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 ## P09 · 계정과 권한 — 담당 브랜드와 역할에 따라 할 수 있는 일을 나눕니다
 
-lib/permissions.mjs, lib/auth.mjs · tests/browser.mjs · 세부 검수는 QA 및 PROGRESS 참조
+lib/permissions.mjs, lib/auth.mjs · tests/browser.mjs, tests/centers.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 - P09-01　하나의 시스템에서 브랜드마다 로고, 담당자, 상품, 보고서를 따로 보여줍니다. 회사가 여러 브랜드를 맡아도 권한을 부여받은 브랜드만 선택할 수 있습니다.
 - P09-02　테스트 계정 첫 화면 수행할 수 있는 업무와 제한
@@ -311,7 +311,7 @@ app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs · 세부 검수는 QA
 
 ## P18 · 주문과 판매 가능 수량 — 일반 주문과 라이브 주문이 같은 재고를 씁니다
 
-app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
+app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs, tests/orders.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 - P18-01　한 상품이 여러 쇼핑몰과 라이브 방송에 올라가도 창고의 실제 재고는 한 번만 계산합니다. 주문이 들어오면 판매처·계정·주문상품 번호를 묶어 중복 접수를 검사합니다.
 - P18-02　기능 운영 규칙
@@ -328,7 +328,7 @@ app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs · 세부 검수는 QA
 
 ## P19 · 출고와 배송 — 포장 검수와 택배 인계를 따로 기록합니다
 
-app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
+app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs, tests/orders.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 - P19-01　송장을 뽑고도 택배 기사에게 넘기지 못한 상자가 생길 수 있습니다. 송장 발급, 포장 완료, 실제 인계, 배송 추적을 나눠야 창고와 상담팀이 같은 상태를 안내할 수 있습니다.
 - P19-02　재고 예약 → 작업 배정 → 피킹 → 포장 검수 → 실물 인계 → 배송 추적
@@ -345,7 +345,7 @@ app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs · 세부 검수는 QA
 
 ## P20 · 고객 상담과 반품 — 고객 문의를 주문과 창고 작업에 연결합니다
 
-app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
+app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs, tests/billing.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 - P20-01　상담원이 주문번호나 운송장으로 검색하면 상품별 출고 수량, 상자 수, 택배 상태, 포장 기록, 이전 상담과 처리 약속이 시간순으로 보입니다.
 - P20-02　순서 상담원과 창고 담당자의 조치
@@ -362,7 +362,7 @@ app/Work.tsx, lib/operations.mjs · tests/domain.test.mjs · 세부 검수는 QA
 
 ## P21 · 화주사 보고와 손익 — 브랜드별 수량과 실제 작업 비용을 대조합니다
 
-app/Work.tsx, lib/advanced.mjs · tests/domain.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
+app/Work.tsx, lib/advanced.mjs · tests/domain.test.mjs, tests/billing.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 - P21-01　물류대행 수수료를 청구하지 않는 계약도 작업량과 원가를 남깁니다. 그래야 물량이 큰 브랜드와 실제 이익이 큰 브랜드를 구분할 수 있습니다.
 - P21-02　구분 보고 내용
@@ -441,7 +441,7 @@ app/Work.tsx, lib/service.mjs · tests/advanced.test.mjs · 세부 검수는 QA 
 
 ## P26 · 재고 기록과 권한 — 한 번 처리한 재고는 한 번만 반영합니다
 
-lib/db.mjs, lib/service.mjs · tests/domain.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
+lib/db.mjs, lib/service.mjs · tests/domain.test.mjs, tests/store.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 - P26-01　창고 PC 여러 대가 동시에 작업하더라도 한 곳의 데이터베이스에서 수량과 상태를 확정합니다. 개발은 로컬에서 시작하고 실제 운영은 직원들이 함께 접속할 수 있는 관리된 서버에 둡니다.
 - P26-02　기록 무엇을 남기는가

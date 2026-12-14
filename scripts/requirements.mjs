@@ -10,7 +10,7 @@ const refs = [
   "Client auth",
   "Forms auth",
   "Forms auth",
-  "Client service",
+  "Client Dashboard dashboard.css Work service dashboard overview",
   "Forms auth",
   "layout",
   "permissions auth",
@@ -39,9 +39,11 @@ const refs = [
   "operations",
 ];
 const component = (x) =>
-  ["Client", "Work", "Tools", "Forms", "layout"].includes(x)
-    ? "app/" + x + ".tsx"
-    : "lib/" + x + ".mjs";
+  x === "dashboard.css"
+    ? "app/" + x
+    : ["Client", "Work", "Tools", "Forms", "layout", "Dashboard"].includes(x)
+      ? "app/" + x + ".tsx"
+      : "lib/" + x + ".mjs";
 for (const [i, chapter] of chapters.entries()) {
   const [name, ...body] = chapter.split("\n");
   const id = "P" + name.slice(0, 2);
@@ -54,7 +56,19 @@ for (const [i, chapter] of chapters.entries()) {
         : i >= 22 && i <= 24
           ? "advanced.test"
           : "domain.test";
-  const testPath = test === "handoff" ? "handoff.test" : test;
+  const additional = {
+    P06: ["dashboard.test"],
+    P09: ["centers.test"],
+    P18: ["orders.test"],
+    P19: ["orders.test"],
+    P20: ["billing.test"],
+    P21: ["billing.test"],
+    P26: ["store.test"],
+  };
+  const testPath = [
+    test === "handoff" ? "handoff.test" : test,
+    ...(additional[id] || []),
+  ].join(".mjs, tests/");
   const rules = body
     .map((x) => x.replace(/^>\s*/, "").trim())
     .filter(

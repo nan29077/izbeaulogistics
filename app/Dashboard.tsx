@@ -150,7 +150,7 @@ export default function Dashboard({ data, open }) {
           <a className="btn" href="/admin/accounts/new">
             ＋ 계정 등록
           </a>
-        ) : me.partner && !me.viewer && me.rights.includes("등록") ? (
+        ) : me.partner && data.create.includes("입고 신청") ? (
           <a className="btn" href="/brand/inbound/new">
             ＋ 입고 신청
           </a>

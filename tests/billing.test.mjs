@@ -50,14 +50,29 @@ test("교환 · 회수 후 출고는 교환품을 확보하고 반품 판정 뒤
     from: "",
     to: "A-03-02",
   });
-  const c = go("상담 생성", { parent: "O-081", title: "옵션 교환", qty: 1 }, cs);
+  const c = go(
+    "상담 생성",
+    { parent: "O-081", title: "옵션 교환", qty: 1 },
+    cs,
+  );
   assert.throws(
-    () => go("교환", { id: c.id, qty: 1, sku: "CR-100", policy: "회수 후 출고" }, cs),
+    () =>
+      go(
+        "교환",
+        { id: c.id, qty: 1, sku: "CR-100", policy: "회수 후 출고" },
+        cs,
+      ),
     /필수/,
   );
   go(
     "교환",
-    { id: c.id, qty: 1, sku: "CR-100", policy: "회수 후 출고", tracking: "R-1" },
+    {
+      id: c.id,
+      qty: 1,
+      sku: "CR-100",
+      policy: "회수 후 출고",
+      tracking: "R-1",
+    },
     cs,
   );
   eq(c.state, "교환 진행");
@@ -80,9 +95,38 @@ test("교환 · 선출고는 즉시 예약, 같은 상담 중복 교환 차단",
   const c = go("상담 생성", { parent: "O-081", title: "교환", qty: 1 }, cs);
   go("교환", { id: c.id, qty: 1, policy: "선출고", tracking: "R-2" }, cs);
   eq(s.docs.find((d) => d.id === c.exchange).state, "예약");
-  const again = go("상담 생성", { parent: "O-081", title: "재요청", qty: 1 }, cs);
+  const again = go(
+    "상담 생성",
+    { parent: "O-081", title: "재요청", qty: 1 },
+    cs,
+  );
   assert.throws(
-    () => go("교환", { id: again.id, qty: 1, policy: "선출고", tracking: "R-3" }, cs),
+    () =>
+      go(
+        "교환",
+        { id: again.id, qty: 1, policy: "선출고", tracking: "R-3" },
+        cs,
+      ),
+    /기존 재처리/,
+  );
+});
+
+test("교환 · 이미 회수 접수한 수량은 다시 교환 회수할 수 없다", () => {
+  const { go, cs } = make();
+  go("반품 접수", { id: "O-081", qty: 2, tracking: "BACK" }, cs);
+  const c = go("상담 생성", { parent: "O-081", title: "교환", qty: 1 }, cs);
+  assert.throws(
+    () =>
+      go(
+        "교환",
+        {
+          id: c.id,
+          qty: 1,
+          tracking: "BACK2",
+          policy: "선출고",
+        },
+        cs,
+      ),
     /기존 재처리/,
   );
 });
@@ -92,7 +136,16 @@ test("환불 · 판매처 결과 대조 전에는 완료로 다루지 않는다"
   const c = go("상담 생성", { parent: "O-081", title: "환불", qty: 1 }, cs);
   go("환불 요청", { id: c.id }, cs);
   eq(c.refund, "판매처 확인 대기");
-  go("환불 결과", { id: c.id, refundStatus: "완료", refundAmount: 32000, note: "판매처 승인" }, cs);
+  go(
+    "환불 결과",
+    {
+      id: c.id,
+      refundStatus: "완료",
+      refundAmount: 32000,
+      note: "판매처 승인",
+    },
+    cs,
+  );
   eq(c.refund, "환불 완료");
   eq(c.refundAmount, 32000);
   eq(c.state, "고객 안내");
@@ -124,7 +177,11 @@ test("자동 요율 · 보관료 일별 점유 누적은 하루 한 번", () => 
   const d = s.docs.find((x) => x.id === "ST-A-C-2026-12");
   eq(d.days.length, 2);
   eq(d.total, 660 * 2);
-  eq(s.docs.some((x) => x.id.startsWith("ST-B")), false, "보관 단가 없는 계약");
+  eq(
+    s.docs.some((x) => x.id.startsWith("ST-B")),
+    false,
+    "보관 단가 없는 계약",
+  );
 });
 
 test("자동 요율 · 소급 요율은 미청구분 재계산, 청구분은 정정 항목", () => {
@@ -140,6 +197,15 @@ test("자동 요율 · 소급 요율은 미청구분 재계산, 청구분은 정
   go("요율 등록", { date: yesterday, inboundRate: 50 }, bill);
   const fix = fees("소급 정정")[0];
   eq(fix.total, 24 * 10);
+  go("요율 등록", { date: yesterday, inboundRate: 50 }, bill);
+  eq(fees("소급 정정").length, 1, "반복 소급 시 중복 청구 방지");
+  go("요율 등록", { date: yesterday, inboundRate: 45 }, bill);
+  eq(
+    fees("소급 정정").reduce((n, d) => n + d.total, 0),
+    24 * 5,
+  );
   assert.notEqual(fix.month, day().slice(0, 7));
-  assert.throws(() => go("요율 등록", { date: "2999-01-01", inboundRate: 1 }, bill));
+  assert.throws(() =>
+    go("요율 등록", { date: "2999-01-01", inboundRate: 1 }, bill),
+  );
 });

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { ask } from "./Dialog";
+import { ask, useModal } from "./Dialog";
 export function Camera({ accept, close, warn }) {
+  const modal = useModal();
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     let stream: MediaStream | undefined,
@@ -48,7 +49,16 @@ export function Camera({ accept, close, warn }) {
     };
   }, []);
   return (
-    <div className="modal">
+    <div
+      className="modal"
+      ref={modal}
+      role="dialog"
+      aria-label="카메라 스캔"
+      aria-modal="true"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
       <div className="panel">
         <video muted playsInline ref={video} style={{ width: "100%" }} />
         <button className="soft" onClick={close}>

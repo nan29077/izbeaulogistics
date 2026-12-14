@@ -286,6 +286,9 @@ test("V3-13,18 타 화주 파일·문서·내보내기·알림", async () => {
   const data = await call(a, "조회"),
     photo = data.files.find((x) => x.doc === id);
   assert.ok((await call(a, "파일", { id: photo.id })).file);
+  const viewer = await session("brand-viewer");
+  eq((await call(viewer, "조회")).files.length, 0);
+  await assert.rejects(call(viewer, "파일", { id: photo.id }));
   await assert.rejects(call(b, "파일", { id: photo.id }));
   await assert.rejects(call(b, "차이 회신", { id: "IN-A1", note: "타사" }));
   for (const r of [await call(b, "조회"), await call(b, "내보내기")]) {

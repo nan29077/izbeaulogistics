@@ -63,6 +63,7 @@ test("검수 취소 상쇄와 유예 대조 후 방송 예약 반환", () => {
   });
   apply(s, ops, "검수 취소", { id, note: "재검사" });
   assert.equal(stock(s, s.items[0]).received, 980);
+  assert.equal(report(view(s, b))[0].received, 980);
   const evt = apply(s, ops, "방송 확보", {
     item: "A1",
     broadcast: "12",

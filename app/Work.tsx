@@ -3,9 +3,9 @@ import { useState, useRef, useEffect } from "react";
 import { documentGroups } from "../lib/overview.mjs";
 import { Camera, Labels } from "./Tools";
 import { parseScan } from "../lib/scan.mjs";
-import { fields } from "../lib/permissions.mjs";
+import { fields, boxFor, pickingLeft } from "../lib/permissions.mjs";
 import { authPrompt, imageFile, readRows } from "./Forms";
-import { ask as askText, notice } from "./Dialog";
+import { ask as askText, notice, useModal } from "./Dialog";
 import { values } from "./Client";
 const labels = {
   center: "센터",
@@ -178,6 +178,7 @@ const labels = {
   by: "처리자",
 };
 const menus = {
+  "창고·재고": "상품·재고",
   "입고 일정": "입고",
   "입고 검수": "입고",
   "입고 신청·내역": "입고",
@@ -258,6 +259,21 @@ const selects = {
   owner: ["위탁", "자사"],
   mode: ["정상", "오류", "불명"],
 };
+const kst = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const stamp = (value) =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}T.*Z$/.test(value) &&
+  Number.isFinite(Date.parse(value))
+    ? kst.format(new Date(value))
+    : String(value);
 function Fields({ row }) {
   return (
     <dl>
@@ -280,7 +296,7 @@ function Fields({ row }) {
                   : "아니요"
                 : typeof v === "number"
                   ? v.toLocaleString("ko-KR")
-                  : String(v)}
+                  : stamp(v)}
             </dd>
           </div>
         ))}
@@ -302,20 +318,34 @@ function signal(ok) {
   } catch {}
 }
 function Action({ name, data, run, close, doc, item, warn, open }) {
+  const modal = useModal();
   const [file, attach] = useState("");
+  const [selectedItem, setSelectedItem] = useState(item);
   const p =
-    data.items.find((i) => i.id === (doc?.item || item)) || data.items[0];
-  const boxes = data.boxes.filter((b) => b.doc === doc?.id);
+    data.items.find((i) => i.id === (doc?.item || selectedItem)) ||
+    data.items[0];
+  const boxes = data.boxes.filter((b) => b.doc === doc?.id && boxFor(name, b));
   const c = p?.cells.find(
-    (x) => !x.hold && !["피킹장", "인계 대기"].includes(x.location),
+    (x) => !x.hold && x.center && (!doc?.center || x.center === doc.center),
+  );
+  const lot = doc?.picked?.[0]?.lot;
+  const picked = doc?.picked?.reduce(
+    (n, x) => n + (x.lot === lot ? x.qty : 0),
+    0,
   );
   const initial = {
     sku: doc?.pendingSku || (doc && p?.sku),
     item: p?.id,
-    date: data.day,
+    date: doc?.date || data.day,
     month: data.day.slice(0, 7),
-    qty: doc?.pending || doc?.qty || 1,
-    lot: doc?.lot || doc?.picked?.[0]?.lot || c?.lot || "",
+    qty:
+      name === "피킹"
+        ? Math.min(pickingLeft(doc, boxes), c?.qty ?? Infinity)
+        : name === "포장"
+          ? picked
+          : doc?.pending || doc?.expected || doc?.qty || 1,
+    lot: doc?.lot || (name === "포장" ? lot : c?.lot) || "",
+    expiry: doc?.expiry,
     bad: 0,
     cartons: 0,
     singles: doc?.expected ? doc.expected - doc.arrived : 1,
@@ -332,8 +362,8 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     pack: 24,
     version: 1,
     line: "1",
-    base: 900,
-    extra: 100,
+    base: data.brands.find((x) => x.id === p?.brand)?.base,
+    extra: data.brands.find((x) => x.id === p?.brand)?.extra,
     cost: 0,
     worker: doc?.worker,
     good: doc?.pending,
@@ -345,7 +375,12 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
         ? ["조회 완료", "미처리 확인"]
         : selects.mode,
     brand: data.brands,
-    worker: data.workers,
+    worker: data.workers.filter(
+      (x) =>
+        !doc?.center ||
+        x.centers.includes("*") ||
+        x.centers.includes(doc.dest || doc.center),
+    ),
     fromWorker: data.workers,
     center: data.centers
       .filter(
@@ -355,10 +390,20 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
           data.me.centers.includes(c.id),
       )
       .map((c) => ({ id: c.id, name: c.name })),
-    box: boxes.map((x) => ({ id: x.id, name: x.id + " · " + x.qty + "개" })),
+    box: boxes.map((x) => ({
+      id: x.id,
+      name: x.id + " · " + x.qty + "개 · " + x.state,
+    })),
     item: data.items.map((x) => ({
       id: x.id,
-      name: x.name + " / " + x.sku + " · " + x.owner,
+      name:
+        x.name +
+        " / " +
+        x.sku +
+        " · " +
+        x.owner +
+        " · " +
+        data.brands.find((b) => b.id === x.brand)?.name,
     })),
   };
   const submit = async (e) => {
@@ -373,17 +418,27 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     if ("scan" in f || name === "인계") signal(!!r);
     if (r) {
       close();
-      open("상세", r.id);
+      if (name === "상품 등록") open("상품·재고", r.id);
+      else if (["계약 조건", "계약 등록"].includes(name)) open("계약", r.id);
+      else if (name === "위치 등록") open("배치도");
+      else if (name !== "채널 매핑" && name !== "재전송") open("상세", r.id);
     }
   };
   return (
     <div
       className="modal"
+      ref={modal}
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
       }}
     >
-      <form onSubmit={submit} className="panel" role="dialog" aria-label={name}>
+      <form
+        onSubmit={submit}
+        className="panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={name}
+      >
         <div className="between">
           <h2>{name}</h2>
           <button type="button" onClick={close}>
@@ -392,9 +447,23 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
         </div>
         {doc && (
           <p>
-            {doc.id} · {p?.name} · {p?.sku} · {doc.state}{" "}
+            {doc.id} · {doc.item ? p?.name + " / " + p?.sku : doc.option} ·{" "}
+            {doc.state}{" "}
             {doc.expected &&
               " / 도착 " + doc.arrived + " / 예정 " + doc.expected}
+          </p>
+        )}
+        {doc?.kind === "주문" && (
+          <p className="workProgress">
+            주문 {doc.qty}개 · 피킹 중{" "}
+            {doc.picked.reduce((n, x) => n + x.qty, 0)}개 · 인계 {doc.handed}개
+            · 남은 예약 {doc.remaining}개
+          </p>
+        )}
+        {doc?.mergedBox && ["주소 변경", "재개봉", "취소"].includes(name) && (
+          <p className="notice">
+            합포장을 해제하고 기존 송장을 취소합니다. 함께 담았던 다른 주문은
+            다시 포장해 주세요.
           </p>
         )}
         {name === "포장" && (
@@ -402,15 +471,39 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
         )}
         <div className="pair">
           {[
-            ...(!doc && !["상품 등록", "위치 등록", "계약 등록"].includes(name)
+            ...(!doc &&
+            ![
+              "상품 등록",
+              "위치 등록",
+              "계약 등록",
+              "계약 조건",
+              "미등록 주문",
+              "채널 매핑",
+              "구역 이관",
+            ].includes(name)
               ? ["item"]
               : []),
             ...fields[name].split(" ").filter(Boolean),
           ].map((k) => (
-            <label key={k}>
+            <label
+              key={
+                ["lot", "from", "center", "base", "extra"].includes(k)
+                  ? k + selectedItem
+                  : k
+              }
+            >
               {labels[k]}
               {options[k] ? (
-                <select name={k} defaultValue={initial[k]}>
+                <select
+                  name={k}
+                  defaultValue={initial[k]}
+                  required
+                  onChange={
+                    k === "item"
+                      ? (e) => setSelectedItem(e.target.value)
+                      : undefined
+                  }
+                >
                   {options[k].map((x) => (
                     <option value={x.id || x} key={x.id || x}>
                       {x.name || x}
@@ -421,7 +514,6 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
                 <input
                   name={k}
                   defaultValue={initial[k]}
-                  autoFocus={k === "scan"}
                   type={
                     ["releaseAt", "due", "appointment", "deadline"].includes(k)
                       ? "datetime-local"
@@ -517,17 +609,26 @@ function Orders({ data, run, warn }) {
         matches.length === 1
           ? matches[0]
           : matches.find((p) => p.id === option);
-      const error = !item
-        ? "옵션 또는 소유자 확인"
-        : !external || !channel || !line || !Number.isInteger(+qty) || +qty < 1
+      const validQty = (v) => Number.isInteger(+v) && +v > 0 && +v <= 100000000;
+      const error =
+        !brand ||
+        !option ||
+        !external ||
+        !channel ||
+        !line ||
+        !validQty(qty) ||
+        (version && !validQty(version)) ||
+        !data.brands.some((b) => b.id === brand)
           ? "필수값 오류"
-          : "";
+          : !item
+            ? "옵션 또는 소유자 확인"
+            : "";
       return {
         error,
         info:
           error ||
           (old
-            ? old.version >= +version
+            ? old.version >= +(version || 1)
               ? "중복"
               : "변경 " + old.qty + " → " + qty
             : "신규") + (!address || paid !== "확인" ? " · 보류" : ""),
@@ -538,14 +639,21 @@ function Orders({ data, run, warn }) {
         qty,
         paid: paid === "확인" ? "확인" : "미확인",
         address,
-        version,
+        version: version || "1",
         seller,
         broadcast,
       };
     },
   );
+  const ready = parsed.filter((x) => !x.error);
+  const pending = parsed.filter((x) => x.error === "옵션 또는 소유자 확인");
+  const keep = (test) => {
+    set(list.filter((_, i) => test(parsed[i])));
+    if (columns) head(columns);
+    map("");
+  };
   return (
-    <details className="panel">
+    <details className="panel orderFile">
       <summary>주문 파일 미리보기 · CSV / XLSX</summary>
       <a href="/order-template.csv" download>
         주문 양식 다운로드
@@ -592,51 +700,73 @@ function Orders({ data, run, warn }) {
       )}
       <input
         type="file"
+        aria-label="주문 파일"
         accept=".csv,.xlsx"
         onChange={async (e) => {
           try {
-            const rows = await readRows(e.target.files![0]);
+            const rows = (await readRows(e.target.files![0])).map((row) =>
+              row.map((value) => value.trim()),
+            );
+            if (rows.length < 2 || rows.length > 501)
+              throw Error("첫 행 제목 아래에 주문을 1~500행 입력하세요");
             head((rows[0] || []).map(String));
             set(rows.slice(1));
-          } catch {
-            warn("파일을 읽을 수 없습니다");
+          } catch (error) {
+            head([]);
+            set([]);
+            warn(
+              error instanceof Error
+                ? error.message
+                : "파일을 읽을 수 없습니다",
+            );
           }
         }}
       />
+      {list.length > 0 && (
+        <p role="status">
+          반영 가능 {ready.length}건 · 옵션 확인 {pending.length}건 · 입력 오류{" "}
+          {list.length - ready.length - pending.length}건
+        </p>
+      )}
       {parsed.map((x, i) => (
-        <div key={i}>
-          {i + 2}행 · {x.info}
-          <input
-            aria-label="오류 행 수정"
-            value={list[i].join(",")}
-            onChange={(e) => {
-              map("");
-              set(
-                list.map((r, j) => (i === j ? e.target.value.split(",") : r)),
-              );
-            }}
-          />
-        </div>
+        <details key={i} className="orderRow">
+          <summary>
+            {i + 2}행 · {x.external} · {x.info}
+          </summary>
+          <div className="pair">
+            {standard.split(", ").map((title, j) => (
+              <label key={j}>
+                {title}
+                <input
+                  value={list[i][j] || ""}
+                  disabled={!!missing.length}
+                  onChange={(e) => {
+                    const rows = [...raw];
+                    rows[i] = [...rows[i]];
+                    rows[i][index ? index[j] : j] = e.target.value;
+                    set(rows);
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+        </details>
       ))}
       {list.length > 0 && (
         <button
           className="soft"
           onClick={async () => {
-            const r = await run("일괄 주문", {
-              rows: parsed.filter((x) => !x.error),
-            });
-            if (r) {
-              set(list.filter((_, i) => parsed[i].error));
-              map("");
-            }
+            if (await run("일괄 주문", { rows: ready })) keep((x) => x.error);
           }}
+          disabled={!ready.length || !!missing.length}
         >
           정상 행 반영
         </button>
       )}
-      {parsed.some((x) => x.error === "옵션 또는 소유자 확인") && (
+      {pending.length > 0 && (
         <button
           className="soft"
+          disabled={!!missing.length}
           onClick={async () => {
             const rows = list
               .map((r, i) => [r, parsed[i]] as const)
@@ -655,16 +785,7 @@ function Orders({ data, run, warn }) {
                 broadcast: r[10],
               }));
             const r = await run("일괄 보류", { rows });
-            if (r) {
-              set(
-                list.filter(
-                  (_, i) =>
-                    parsed[i].error &&
-                    parsed[i].error !== "옵션 또는 소유자 확인",
-                ),
-              );
-              map("");
-            }
+            if (r) keep((x) => x.error !== "옵션 또는 소유자 확인");
           }}
         >
           미등록 옵션 행 보류 후 매칭
@@ -687,24 +808,39 @@ export default function Work(props) {
     [question, ask] = useState("");
   const [camera, cam] = useState(false),
     [report, stats] = useState<any[]>([]);
-  const [sku, setSku] = useState(items[0]?.id),
+  const [sku, setSku] = useState(
+      items.find((i) => i.id === id)?.id || items[0]?.id,
+    ),
     [recommend, recalc] = useState<any>(null),
     [route, setRoute] = useState<any>(null);
   const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (tab === "감사" && me.admin) run("감사").then((r) => r && history(r));
+  }, [tab]);
   const d = docs.find((x) => x.id === id),
-    p = items.find((x) => x.id === (d?.item || sku)) || items[0];
+    p = d
+      ? items.find((x) => x.id === d.item)
+      : items.find((x) => x.id === sku) || items[0];
+  useEffect(() => {
+    recalc(null);
+  }, [sku]);
   const stage = page === "처리 현황" ? documentGroups(data).groups[+id] : null;
   const listData = page === "지표" ? data.kpis[+id] : stage;
   const key = query.trim().toLowerCase();
-  const matches = (x) => JSON.stringify(x).toLowerCase().includes(key);
-  const filtered = (stage?.list || docs).filter(
-    (x) =>
-      (!period || x.at.slice(0, 10) >= period) &&
-      (!filter || x.state === filter) &&
-      (matches(x) ||
-        matches(boxes.filter((b) => b.doc === x.id)) ||
-        matches(items.find((i) => i.id === x.item) || {})),
-  );
+  const matches = (x, term = key) =>
+    !term || JSON.stringify(x).toLowerCase().includes(term);
+  const matchesDoc = (x, term) =>
+    (!period ||
+      new Date(Date.parse(x.at) + 32400000).toISOString().slice(0, 10) >=
+        period) &&
+    (!filter || x.state === filter) &&
+    (matches(x, term) ||
+      matches(
+        boxes.filter((b) => b.doc === x.id || b.docs?.includes(x.id)),
+        term,
+      ) ||
+      matches(items.find((i) => i.id === x.item) || {}, term));
+  const filtered = (stage?.list || docs).filter((x) => matchesDoc(x, key));
   const work =
     tab === "상세" && !d
       ? accounts.some((x) => x.id === id)
@@ -747,11 +883,16 @@ export default function Work(props) {
   const direct = ["상품·재고", "창고·재고", "배치도", "발주 추천"].includes(
     work,
   );
+  const switchTab = (x) => {
+    if (listData || id) open(x);
+    else choose(x);
+  };
   const go = (a, x = null) => {
     select(x);
     show(a);
   };
   function scan(val = query) {
+    if (!val.trim()) return;
     const read = parseScan(val),
       q = read.code;
     if (read.lot)
@@ -767,9 +908,9 @@ export default function Work(props) {
       if (hits.length > 1) warn("같은 코드입니다. 소유자를 선택하세요");
     } else {
       choose("전체");
-      signal(!!filtered.length);
-      if (!filtered.length)
-        warn("미등록 코드입니다. 상품과 소유자를 확인하세요.");
+      const found = docs.some((x) => matchesDoc(x, val.trim().toLowerCase()));
+      signal(found);
+      if (!found) warn("미등록 코드입니다. 상품과 소유자를 확인하세요.");
     }
     input.current?.select();
   }
@@ -780,7 +921,17 @@ export default function Work(props) {
       </button>
     ));
   const line = (x) => (
-    <button key={x.id} className="line" onClick={() => open("상세", x.id)}>
+    <button
+      key={x.id}
+      className="line documentRow"
+      onClick={() => {
+        if (accounts.some((a) => a.id === x.id)) open("계정·권한", x.id);
+        else if (brands.some((b) => b.id === x.id))
+          open(me.admin ? "계약" : "정산", x.id);
+        else if (items.some((i) => i.id === x.id)) open("발주 추천", x.id);
+        else open("상세", x.id);
+      }}
+    >
       <strong>{x.id}</strong>
       <span>
         {x.kind}　
@@ -800,16 +951,27 @@ export default function Work(props) {
       </section>
     ));
   const stockMoves = moves.filter((m) => m.item === p?.id),
-    sel = filtered.filter((x) => work === "전체" || x.kind === work);
+    sel = filtered.filter(
+      (x) =>
+        (work === "전체" || x.kind === work) &&
+        (page !== "정산" || !id || x.brand === id),
+    );
   const exportFile = async () => {
     const r = await run("내보내기");
     if (!r) return;
     const Excel = await import("exceljs");
     const book = new Excel.Workbook();
     for (const [title, rows] of [
-      ["업무", r.docs.filter((x) => filtered.some((o) => o.id === x.id))],
-      ["재고", r.items],
-      ["수불부", r.moves],
+      [
+        "업무",
+        r.docs.filter((x) =>
+          (docs.some((o) => o.kind === work) ? sel : filtered).some(
+            (o) => o.id === x.id,
+          ),
+        ),
+      ],
+      ["재고", r.items.filter((x) => !direct || x.id === p?.id)],
+      ["수불부", r.moves.filter((x) => !direct || x.item === p?.id)],
     ] as const) {
       const sheet = book.addWorksheet(title);
       const keys = Object.keys(labels).filter((k) =>
@@ -838,141 +1000,154 @@ export default function Work(props) {
       <a className="btn" href="/admin/accounts/new">
         계정 등록
       </a>
-      {accounts.filter(matches).map((u) => (
-        <div key={u.id} className="line">
-          <strong>{u.name}</strong>
-          <span>
-            {u.email} · {u.disabled ? "정지" : u.active ? "활성" : "초대 대기"}{" "}
-            ·{" "}
-            {u.grants
-              .map(
-                (g) =>
-                  g.brand +
-                  " / " +
-                  g.template +
-                  " / " +
-                  (g.warehouse || "1센터") +
-                  (g.zones ? " " + g.zones.join(",") + "구역" : "") +
-                  (g.limit ? " · 상한 " + g.limit : ""),
-              )
-              .join(", ")}
-          </span>
-          {!u.active && (
-            <a href={"/admin/accounts/" + u.id + "/invite"}>계정 안내</a>
-          )}
-          {u.id !== me.id && (
-            <>
-              <button
-                className="soft"
-                onClick={async () => {
-                  const auth = await authPrompt(me);
-                  if (auth !== null)
-                    run(u.disabled ? "해제" : "정지", {
-                      id: u.id,
-                      confirm: auth,
-                    });
-                }}
-              >
-                {u.disabled ? "해제" : "정지"}
-              </button>
-              <details className="grant">
-                <summary>권한 변경</summary>
-                <form
-                  className="grantForm"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const v = values(e);
+      {accounts
+        .filter(
+          (u) => (page !== "계정·권한" || !id || id === u.id) && matches(u),
+        )
+        .map((u) => (
+          <div key={u.id} className="line">
+            <strong>{u.name}</strong>
+            <span>
+              {u.email} ·{" "}
+              {u.disabled ? "정지" : u.active ? "활성" : "초대 대기"} ·{" "}
+              {u.grants
+                .map(
+                  (g) =>
+                    g.brand +
+                    " / " +
+                    g.template +
+                    " / " +
+                    (g.warehouse || "1센터") +
+                    (g.zones ? " " + g.zones.join(",") + "구역" : "") +
+                    (g.limit ? " · 상한 " + g.limit : ""),
+                )
+                .join(", ")}
+            </span>
+            {!u.active && (
+              <a href={"/admin/accounts/" + u.id + "/invite"}>계정 안내</a>
+            )}
+            {u.id !== me.id && (
+              <>
+                <button
+                  className="soft"
+                  onClick={async () => {
                     const auth = await authPrompt(me);
                     if (auth !== null)
-                      run("권한 변경", {
+                      run(u.disabled ? "해제" : "정지", {
                         id: u.id,
-                        email: u.email,
-                        ...v,
                         confirm: auth,
                       });
                   }}
                 >
-                  <label>
-                    역할
-                    <select
-                      name="template"
-                      aria-label="역할"
-                      defaultValue={u.grants[0].template}
-                    >
-                      {data.roles.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    범위
-                    <select
-                      name="brand"
-                      aria-label="범위"
-                      defaultValue={u.grants[0].brand}
-                    >
-                      <option value="*">전체</option>
-                      {brands.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    사용 기한
-                    <input name="until" type="date" />
-                  </label>
-                  <label>
-                    허용 센터
-                    <select
-                      name="warehouse"
-                      defaultValue={u.grants[0].warehouse || "1센터"}
-                    >
-                      <option value="*">전체 센터</option>
-                      {data.centers.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    담당 구역
-                    <input
-                      name="zones"
-                      placeholder="A,B · 비우면 전체"
-                      defaultValue={(u.grants[0].zones || []).join(",")}
-                    />
-                  </label>
-                  <label>
-                    승인 상한
-                    <input
-                      name="limit"
-                      inputMode="numeric"
-                      placeholder="비우면 제한 없음"
-                      defaultValue={u.grants[0].limit || ""}
-                    />
-                  </label>
-                  <label>
-                    권한
-                    <input name="rights" defaultValue={u.grants[0].rights} />
-                  </label>
-                  <button className="btn">기존 범위 교체</button>
-                </form>
-              </details>
-            </>
-          )}
-        </div>
-      ))}
+                  {u.disabled ? "해제" : "정지"}
+                </button>
+                <details className="grant">
+                  <summary>권한 변경</summary>
+                  <form
+                    className="grantForm"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const v = values(e);
+                      const auth = await authPrompt(me);
+                      if (auth !== null)
+                        run("권한 변경", {
+                          id: u.id,
+                          email: u.email,
+                          ...v,
+                          confirm: auth,
+                        });
+                    }}
+                  >
+                    <label>
+                      역할
+                      <select
+                        name="template"
+                        aria-label="역할"
+                        defaultValue={u.grants[0].template}
+                      >
+                        {data.roles.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      범위
+                      <select
+                        name="brand"
+                        aria-label="범위"
+                        defaultValue={u.grants[0].brand}
+                      >
+                        <option value="*">전체</option>
+                        {brands.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      사용 기한
+                      <input name="until" defaultValue={u.until} type="date" />
+                    </label>
+                    <label>
+                      허용 센터
+                      <select
+                        name="warehouse"
+                        defaultValue={u.grants[0].warehouse || "1센터"}
+                      >
+                        <option value="*">전체 센터</option>
+                        {data.centers.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      담당 구역
+                      <input
+                        name="zones"
+                        placeholder="A,B · 비우면 전체"
+                        defaultValue={(u.grants[0].zones || []).join(",")}
+                      />
+                    </label>
+                    <label>
+                      승인 상한
+                      <input
+                        name="limit"
+                        inputMode="numeric"
+                        placeholder="비우면 제한 없음"
+                        defaultValue={u.grants[0].limit || ""}
+                      />
+                    </label>
+                    <label>
+                      권한
+                      <input name="rights" defaultValue={u.grants[0].rights} />
+                    </label>
+                    <button className="btn">기존 범위 교체</button>
+                  </form>
+                </details>
+              </>
+            )}
+          </div>
+        ))}
     </section>
   );
   return (
     <section className="work">
       <div className="between">
-        <h1>{d ? d.kind + " · " + d.id : listData?.label || page}</h1>
+        <h1>
+          {d
+            ? d.kind + " · " + d.id
+            : listData?.label || (tab === (menus[page] || page) ? page : tab)}
+        </h1>
+        {d && (
+          <button className="soft" onClick={() => open(d.kind)}>
+            같은 업무 목록
+          </button>
+        )}
         <button className="back" onClick={() => open()}>
           대시보드로
         </button>
@@ -980,10 +1155,10 @@ export default function Work(props) {
       {!d && (
         <>
           <form
-            className="actions"
+            className="actions filters"
             onSubmit={(e) => {
               e.preventDefault();
-              scan();
+              if (!listData) scan();
             }}
           >
             <input
@@ -994,63 +1169,102 @@ export default function Work(props) {
               onChange={(e) => search(e.target.value)}
             />
             <button className="btn">조회</button>
-            <button className="soft" type="button" onClick={() => cam(true)}>
-              카메라
-            </button>
-            <input
-              aria-label="시작일"
-              type="date"
-              onChange={(e) => {
-                since(e.target.value);
-                stats([]);
-              }}
-            />
-            <select aria-label="상태" onChange={(e) => by(e.target.value)}>
-              <option value="">전체 상태</option>
-              {Array.from(new Set<string>(docs.map((x) => x.state))).map(
-                (x) => (
-                  <option key={x}>{x}</option>
-                ),
-              )}
-            </select>
+            {!listData && (
+              <button className="soft" type="button" onClick={() => cam(true)}>
+                카메라
+              </button>
+            )}
+            {page !== "지표" && (
+              <>
+                <input
+                  aria-label="시작일"
+                  type="date"
+                  value={period}
+                  onChange={(e) => {
+                    since(e.target.value);
+                    stats([]);
+                  }}
+                />
+                <select
+                  aria-label="상태"
+                  value={filter}
+                  onChange={(e) => by(e.target.value)}
+                >
+                  <option value="">전체 상태</option>
+                  {Array.from(new Set<string>(docs.map((x) => x.state))).map(
+                    (x) => (
+                      <option key={x}>{x}</option>
+                    ),
+                  )}
+                </select>
+              </>
+            )}
+            {(query || period || filter) && (
+              <button
+                type="button"
+                className="soft reset"
+                onClick={() => {
+                  search("");
+                  since("");
+                  by("");
+                  stats([]);
+                  input.current?.focus();
+                }}
+              >
+                초기화
+              </button>
+            )}
           </form>
-          <div className="actions">
+          <div className="actions workTabs" role="group" aria-label="업무 분류">
+            <select
+              aria-label="업무 분류 선택"
+              value={tabs.includes(work) ? work : ""}
+              onChange={(e) => switchTab(e.target.value)}
+            >
+              <option value="" disabled>
+                업무 분류 선택
+              </option>
+              {tabs.map((x) => (
+                <option key={x} value={x}>
+                  업무 분류 · {x}
+                </option>
+              ))}
+            </select>
             {tabs.map((x) => (
               <button
                 key={x}
+                aria-pressed={work === x}
                 className={work === x ? "btn" : "soft"}
-                onClick={() => {
-                  choose(x);
-                  if (listData) open(x);
-                  if (x === "감사") run("감사").then((r) => r && history(r));
-                }}
+                onClick={() => switchTab(x)}
               >
                 {x}
               </button>
             ))}
           </div>
-          {data.create.length > 0 && (
+          {(data.create.length > 0 || data.exportable) && (
             <div className="actions">
               {me.partner && data.create.includes("입고 신청") && (
                 <a className="btn" href="/brand/inbound/new">
                   입고 신청
                 </a>
               )}
-              <select
-                aria-label="새 업무"
-                value=""
-                onChange={(e) => go(e.target.value)}
-              >
-                <option value="">새 업무 선택</option>
-                {data.create
-                  .filter(
-                    (x) =>
-                      !["입고 신청", "임시 저장"].includes(x) || !me.partner,
-                  )
-                  .map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-              </select>
+              {data.create.length > 0 && (
+                <select
+                  aria-label="새 업무"
+                  value=""
+                  onChange={(e) => go(e.target.value)}
+                >
+                  <option value="">새 업무 선택</option>
+                  {data.create
+                    .filter(
+                      (x) =>
+                        !["입고 신청", "임시 저장"].includes(x) || !me.partner,
+                    )
+                    .map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                </select>
+              )}
               {data.exportable && (
                 <button className="soft" onClick={exportFile}>
                   엑셀 저장
@@ -1065,7 +1279,9 @@ export default function Work(props) {
       )}
       {stage ? (
         <section className="panel">
-          <h2>{stage.label} · {filtered.length}건</h2>
+          <h2>
+            {stage.label} · {filtered.length}건
+          </h2>
           {filtered.map(line)}
           {!filtered.length && <p>조건에 맞는 문서가 없습니다.</p>}
         </section>
@@ -1074,45 +1290,69 @@ export default function Work(props) {
           <h2>
             {listData.label} · {listData.value}
           </h2>
-          {me.partner && p ? (
+          {me.partner ? (
             <>
-              <Fields row={p} />
-              {id === "3" && (
-                <>
-                  <p>
-                    보유 {p.onHand} − 보류 {p.held} − 주문 예약 {p.reserved} −
-                    행사 {p.live} − 안전재고 {p.safety}
-                  </p>
-                  {events(holds.filter((h) => h.item === p.id))}
-                </>
-              )}
-              {stockMoves
-                .filter((x) =>
-                  id === "0"
-                    ? ["입고", "검수 취소"].includes(x.reason)
-                    : id === "1"
-                      ? x.reason === "인계"
-                      : true,
-                )
-                .map((m) => (
-                  <button
-                    key={m.id}
-                    className="line"
-                    onClick={() => open("상세", m.doc)}
+              {items
+                .filter((i) => matches(i))
+                .map((p) => (
+                  <details
+                    key={p.id}
+                    className="itemEvidence"
+                    open={items.length === 1}
                   >
-                    {m.doc} · {m.reason} · {m.qty}개 · {m.lot} · {m.at}
-                  </button>
+                    <summary>
+                      {p.name} · {p.sku}　
+                      {p[
+                        ["received", "handed", "onHand", "available"][+id]
+                      ].toLocaleString("ko-KR")}
+                      개
+                    </summary>
+                    <Fields row={p} />
+                    {id === "3" && (
+                      <>
+                        <p>
+                          보유 {p.onHand} − 보류 {p.held} − 주문 예약{" "}
+                          {p.reserved} − 행사 {p.live} − 안전재고 {p.safety}
+                        </p>
+                        {events(holds.filter((h) => h.item === p.id))}
+                      </>
+                    )}
+                    {moves
+                      .filter((m) => m.item === p.id)
+                      .filter((x) =>
+                        id === "0"
+                          ? ["입고", "검수 취소"].includes(x.reason)
+                          : id === "1"
+                            ? x.reason === "인계"
+                            : true,
+                      )
+                      .map((m) => (
+                        <button
+                          key={m.id}
+                          className="line"
+                          onClick={() => open("상세", m.doc)}
+                        >
+                          {m.doc} · {m.reason} · {m.qty}개 · {m.lot} ·{" "}
+                          {stamp(m.at)}
+                        </button>
+                      ))}
+                  </details>
                 ))}
+              {!items.some((i) => matches(i)) && (
+                <p>조건에 맞는 상품이 없습니다.</p>
+              )}
             </>
+          ) : listData.list.some((x) => matches(x)) ? (
+            listData.list.filter((x) => matches(x)).map(line)
           ) : (
-            listData.list.map(line)
+            <p>조건에 맞는 내역이 없습니다.</p>
           )}
         </section>
       ) : d ? (
         <>
           <section className="panel">
             <h2>
-              {p?.name} · {p?.sku} / {d.owner}
+              {p ? p.name + " · " + p.sku : d.option || d.kind} / {d.owner}
             </h2>
             {d.pendingSku && (
               <p className="notice">
@@ -1123,7 +1363,7 @@ export default function Work(props) {
             <Labels {...{ run, data, p, doc: d, warn }} />
             <div className="actions">
               {act(d)}
-              {d.parent && (
+              {d.parent && docs.some((x) => x.id === d.parent) && (
                 <button onClick={() => open("상세", d.parent)}>
                   원문서 열기
                 </button>
@@ -1178,7 +1418,7 @@ export default function Work(props) {
               .map(line)}
           </section>
           <h2>상자와 운송장</h2>
-          {events(boxes.filter((b) => b.doc === id))}
+          {events(boxes.filter((b) => b.doc === id || b.docs?.includes(id)))}
           <h2>처리 이력</h2>
           {events([
             ...d.history,
@@ -1194,30 +1434,34 @@ export default function Work(props) {
             보관 센터·허용 업무 변경
           </button>
           {events(
-            brands.map((b) => ({
-              ...b,
-              centers: (b.centers || ["1센터"]).join(", "),
-              contractActions: b.actions?.join(", ") || "역할 전체",
-              rateNow: (() => {
-                const r = (b.rates || []).at(-1);
-                return r
-                  ? r.date +
-                      " 기준 · 상자 " +
-                      r.base +
-                      " / 추가 " +
-                      r.extra +
-                      " / 입고 " +
-                      r.inboundRate +
-                      " / 반품 " +
-                      r.returnRate +
-                      " / 보관 " +
-                      r.storageRate +
-                      " / 자재 " +
-                      r.materialRate +
-                      "원"
-                  : "기본 " + b.base + " / " + b.extra + "원";
-              })(),
-            })),
+            brands
+              .filter(
+                (b) => (page !== "계약" || !id || b.id === id) && matches(b),
+              )
+              .map((b) => ({
+                ...b,
+                centers: (b.centers || ["1센터"]).join(", "),
+                contractActions: b.actions?.join(", ") || "역할 전체",
+                rateNow: (() => {
+                  const r = (b.rates || []).at(-1);
+                  return r
+                    ? r.date +
+                        " 기준 · 상자 " +
+                        r.base +
+                        " / 추가 " +
+                        r.extra +
+                        " / 입고 " +
+                        r.inboundRate +
+                        " / 반품 " +
+                        r.returnRate +
+                        " / 보관 " +
+                        r.storageRate +
+                        " / 자재 " +
+                        r.materialRate +
+                        "원"
+                    : "기본 " + b.base + " / " + b.extra + "원";
+                })(),
+              })),
           )}
         </>
       ) : work === "감사" && me.admin ? (
@@ -1264,31 +1508,35 @@ export default function Work(props) {
                 open("상세", n.doc);
               }}
             >
-              {n.read ? "읽음" : "미확인"} · {n.action} · {n.doc} · {n.at}
+              {n.read ? "읽음" : "미확인"} · {n.action} · {n.doc} ·{" "}
+              {stamp(n.at)}
             </button>
           ))}
         </section>
       ) : work === "내 업무" ? (
         <section className="panel">
-          {tasks.filter(matches).map((t) => (
-            <div key={t.id} className="line">
-              <span>
-                {t.title} · {t.state}
-              </span>
-              {t.state !== "완료" && (
-                <button
-                  className="soft"
-                  onClick={() =>
-                    run(t.state === "진행 중" ? "작업 완료" : "작업 시작", {
-                      id: t.id,
-                    })
-                  }
-                >
-                  {t.state === "진행 중" ? "완료" : "시작"}
-                </button>
-              )}
-            </div>
-          ))}
+          {!tasks.length && <p>배정된 작업이 없습니다.</p>}
+          {tasks
+            .filter((t) => matches(t))
+            .map((t) => (
+              <div key={t.id} className="line">
+                <span>
+                  {t.title} · {t.state}
+                </span>
+                {t.state !== "완료" && (
+                  <button
+                    className="soft"
+                    onClick={() =>
+                      run(t.state === "진행 중" ? "작업 완료" : "작업 시작", {
+                        id: t.id,
+                      })
+                    }
+                  >
+                    {t.state === "진행 중" ? "완료" : "시작"}
+                  </button>
+                )}
+              </div>
+            ))}
         </section>
       ) : work === "피킹 동선" ? (
         <section className="panel">
@@ -1368,16 +1616,19 @@ export default function Work(props) {
             </select>
             <h3>재고와 판매 가능량 · 개</h3>
             <Fields row={p} />
-            <Labels {...{ run, data, p, doc: null, warn }} />
+            <Labels key={p.id} {...{ run, data, p, doc: null, warn }} />
             <h3>보관 위치 · 선기한 순</h3>
             <div className="actions">
               {(work === "배치도"
-                ? data.locations.map(
-                    (l) =>
-                      p.cells.find((x) => x.location === l) || {
-                        location: l,
-                        qty: 0,
-                      },
+                ? data.locations.flatMap((l) =>
+                    p.cells.some((x) => x.location === l)
+                      ? p.cells.filter((x) => x.location === l)
+                      : [
+                          {
+                            location: l,
+                            qty: 0,
+                          },
+                        ],
                   )
                 : p.cells
               ).map((x, i) => (
@@ -1435,7 +1686,10 @@ export default function Work(props) {
               {recommend && (
                 <p>
                   목표 {recommend.target}개 − 가용 {recommend.usable}개 · 추천{" "}
-                  {recommend.suggested}개 / 소진까지 {recommend.days}일{" "}
+                  {recommend.suggested}개 /{" "}
+                  {recommend.days == null
+                    ? "소진일 산정 불가"
+                    : "소진까지 " + Math.max(0, recommend.days) + "일"}{" "}
                   {recommend.urgent && "긴급 보충"}
                 </p>
               )}

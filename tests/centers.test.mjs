@@ -50,13 +50,27 @@ test("센터 · 2센터 입고는 2센터 작업자와 2센터 선반으로만 �
     center: "2센터",
   });
   eq(d.center, "2센터");
+  const near = go(a, "입고 신청", { qty: 48, date: day(), transport: "택배" });
+  assert.notEqual(near.id, d.id, "센터가 다른 신청은 중복이 아니다");
   assert.throws(
-    () => go(b, "입고 신청", { item: "B1", qty: 1, date: day(), center: "2센터" }),
+    () =>
+      go(ops, "주문 수집", {
+        center: "2센터",
+        external: "CENTER",
+        qty: 1,
+        address: "시연",
+      }),
+    /센터/,
+  );
+  assert.throws(
+    () =>
+      go(b, "입고 신청", { item: "B1", qty: 1, date: day(), center: "2센터" }),
     /계약된 보관 센터/,
   );
   assert.throws(() => go(ops, "일정 승인", { id: d.id, date: day() }));
   assert.throws(
-    () => go(admin, "일정 승인", { id: d.id, date: day(), worker: "warehouse" }),
+    () =>
+      go(admin, "일정 승인", { id: d.id, date: day(), worker: "warehouse" }),
     /센터·화주/,
   );
   go(admin, "일정 승인", { id: d.id, date: day(), worker: "staff-1" });
@@ -68,6 +82,56 @@ test("센터 · 2센터 입고는 2센터 작업자와 2센터 선반으로만 �
   go(far, "적치", { id: d.id, scan: "CR-050", qty: 48, to: "E-01-01" });
   eq(st().onHand, 708);
   eq(st().cells.find((c) => c.location === "E-01-01").center, "2센터");
+  const scoped = view(s, far);
+  eq(scoped.items[0].onHand, 48);
+  eq(scoped.items[0].reserved, 0);
+  assert.ok(!JSON.stringify(scoped).includes("A-03-02"));
+  const nearStock = view(s, ops).items.find((p) => p.id === "A1");
+  eq(nearStock.onHand, 660);
+  eq(nearStock.available, 442);
+  eq(
+    go(admin, "주문 수집", {
+      external: "FAR",
+      center: "2센터",
+      address: "시연",
+      qty: 40,
+    }).state,
+    "예약",
+  );
+  eq(
+    go(admin, "주문 수집", {
+      external: "FAR2",
+      center: "2센터",
+      address: "시연",
+      qty: 9,
+    }).state,
+    "보류",
+  );
+  eq(
+    go(admin, "주문 수집", {
+      external: "FAR3",
+      center: "2센터",
+      address: "시연",
+      qty: 8,
+    }).state,
+    "예약",
+  );
+});
+
+test("입고 · 전량 파손 검수 취소 후 발송 단계에서 다시 검수", () => {
+  const { go, user, st } = make();
+  const brand = user("brand-a"),
+    ops = user("logistics"),
+    worker = user("warehouse");
+  const d = go(brand, "입고 신청", { date: day(), qty: 4 });
+  go(ops, "일정 승인", { id: d.id, date: day() });
+  go(brand, "발송", { id: d.id, tracking: "IN1" });
+  go(worker, "입고 검수", { id: d.id, singles: 4, bad: 4, scan: "CR-050" });
+  go(worker, "검수 취소", { id: d.id, note: "계수 오류" });
+  eq(d.state, "발송");
+  eq(st().onHand, 660);
+  go(worker, "입고 검수", { id: d.id, singles: 4, scan: "CR-050" });
+  eq(d.pending, 4);
 });
 
 test("센터 · 담당 구역 밖 선반 이동 차단", () => {
@@ -248,13 +312,27 @@ test("신규 브랜드 C · 복수 담당자와 A/B/C 교차 차단", () => {
     [p.id],
   );
   assert.ok(view(s, c2).docs.some((d) => d.id === sent.id));
-  eq(view(s, c2).docs.some((d) => d.id === draft.id), false);
+  eq(
+    view(s, c2).docs.some((d) => d.id === draft.id),
+    false,
+  );
   assert.ok(view(s, c1).docs.some((d) => d.id === draft.id));
   for (const other of [a, b]) {
-    eq(view(s, other).docs.some((d) => d.id === sent.id), false);
-    eq(view(s, other).items.some((x) => x.id === p.id), false);
+    eq(
+      view(s, other).docs.some((d) => d.id === sent.id),
+      false,
+    );
+    eq(
+      view(s, other).items.some((x) => x.id === p.id),
+      false,
+    );
   }
-  eq(view(s, c1).docs.some((d) => d.brand !== "C"), false);
-  assert.throws(() => apply(s, c1, "입고 신청", { item: "A1", qty: 1, date: day() }));
+  eq(
+    view(s, c1).docs.some((d) => d.brand !== "C"),
+    false,
+  );
+  assert.throws(() =>
+    apply(s, c1, "입고 신청", { item: "A1", qty: 1, date: day() }),
+  );
   assert.ok(randomUUID());
 });

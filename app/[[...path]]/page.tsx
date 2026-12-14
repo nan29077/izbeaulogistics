@@ -2,6 +2,7 @@ import { cookies, headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { local, transaction } from "../../lib/db.mjs";
 import { identity } from "../../lib/auth.mjs";
+import { can } from "../../lib/permissions.mjs";
 import { templates } from "../../lib/seed.mjs";
 import Client from "../Client";
 import Guides from "../Guides";
@@ -56,8 +57,7 @@ export default async function Page({ params }) {
       !(me.admin && path.startsWith("/admin/accounts/")) &&
       !(
         me.partner &&
-        !me.viewer &&
-        me.rights.includes("등록") &&
+        can(me, "입고 신청") &&
         path === "/brand/inbound/new"
       )
     )

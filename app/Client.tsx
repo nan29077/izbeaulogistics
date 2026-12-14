@@ -6,6 +6,7 @@ import Dashboard from "./Dashboard";
 import { Register, Invite, Inbound, Profile } from "./Forms";
 import { DialogHost } from "./Dialog";
 import { NavIcon } from "./NavIcon";
+import { fields } from "../lib/permissions.mjs";
 import { Home, Logo } from "./PublicSite";
 export function Avatar({ id, photo = "", size = 61 }) {
   const a = avatars[id - 1];
@@ -94,6 +95,7 @@ function Login({ demo, run, iosChrome }) {
             <button
               type="button"
               onClick={async () => {
+                if (!email.current?.reportValidity()) return;
                 const r = await run("재설정", { email: email.current?.value });
                 if (r?.raw) location.assign("/activate#" + r.raw);
               }}
@@ -101,7 +103,9 @@ function Login({ demo, run, iosChrome }) {
               비밀번호 재설정
             </button>
           </div>
-          <button className="btn">로그인</button>
+          <button className="btn" disabled={!ready}>
+            로그인
+          </button>
         </form>
         {!!demo.length && (
           <div className="demo">
@@ -196,17 +200,26 @@ export async function api(action, values = {}, request = crypto.randomUUID()) {
     body: JSON.stringify({ action, values, request }),
     cache: "no-store",
   });
-  const data = await res.json();
-  if (!res.ok) throw Error(data.error);
+  const data = await res.json().catch(() => {
+    throw new TypeError("서버 응답을 확인할 수 없습니다");
+  });
+  if (!res.ok) {
+    if (action === "조회" && res.status >= 500) throw new TypeError(data.error);
+    throw Error(data.error);
+  }
   return data;
 }
 export default function Client({ path, landing, demo, iosChrome }) {
   const [data, setData] = useState<any>(),
     [error, warn] = useState(""),
     [busy, setBusy] = useState(false),
+    [loadError, setLoadError] = useState(false),
     [drawer, toggle] = useState(false),
     [view, setView] = useState(["", ""]);
   const lock = useRef(false),
+    latest = useRef(0),
+    viewer = useRef(""),
+    menuButton = useRef<HTMLButtonElement>(null),
     uncertain = useRef<any>(null);
   const open = (page = "", id = "") => {
     toggle(false);
@@ -235,36 +248,89 @@ export default function Client({ path, landing, demo, iosChrome }) {
   };
   const privatePage = !["/", "/login", "/activate"].includes(path);
   async function load() {
-    const r = await api("조회");
-    if (r.me.landing !== landing || (data && data.me.id !== r.me.id)) {
+    const seq = ++latest.current;
+    const r = await api("조회").catch((error) => {
+      if (seq === latest.current) throw error;
+    });
+    if (seq !== latest.current) return;
+    const scope = JSON.stringify([
+      r.me.id,
+      r.me.index,
+      r.me.brand,
+      r.me.template,
+    ]);
+    if (
+      r.me.landing !== landing ||
+      (viewer.current && viewer.current !== scope)
+    ) {
+      setData(null);
       location.replace(r.me.landing);
       return;
     }
+    viewer.current = scope;
+    setLoadError(false);
     setData(r);
+  }
+  function refresh() {
+    load().catch((e) => {
+      if (e instanceof TypeError) setLoadError(true);
+      else location.replace("/login");
+    });
   }
   async function run(action, v = {}, key = crypto.randomUUID()) {
     if (lock.current) return;
+    const business =
+      Object.hasOwn(fields, action) ||
+      ["일괄 주문", "일괄 보류", "일괄 신청", "일괄 저장"].includes(action);
+    if (uncertain.current && business && uncertain.current.key !== key) {
+      warn("이전 업무의 처리 결과를 먼저 대조하세요.");
+      return;
+    }
     lock.current = true;
     setBusy(true);
     warn("");
     try {
       const r = await api(action, v, key);
       if (r.go) {
-        const ch = new BroadcastChannel("iz-login");
-        ch.postMessage("변경");
-        ch.close();
+        if (typeof BroadcastChannel !== "undefined") {
+          const ch = new BroadcastChannel("iz-login");
+          ch.postMessage("변경");
+          ch.close();
+        }
         location.replace(r.go);
         return r;
       }
-      if (privatePage && !["파일", "감사", "내보내기", "원문"].includes(action))
-        await load();
+      if (uncertain.current?.key === key && !r.pending)
+        uncertain.current = null;
+      if (
+        privatePage &&
+        ![
+          "파일",
+          "감사",
+          "내보내기",
+          "원문",
+          "추천",
+          "보고서",
+          "피킹 동선",
+          "라벨",
+        ].includes(action)
+      )
+        await load().catch(() => setLoadError(true));
       if (r.message) warn(r.message);
       return r;
     } catch (e: any) {
       if (e instanceof TypeError) {
-        uncertain.current = { key, action, v };
-        warn("통신 미확정 · 재접속 후 결과를 대조하세요");
-      } else warn(e.message);
+        if (business) uncertain.current = { key, action, v };
+        warn(
+          uncertain.current
+            ? "통신 미확정 · 재접속 후 결과를 대조하세요"
+            : "연결 상태를 확인하고 다시 시도하세요.",
+        );
+      } else {
+        if (business && uncertain.current?.key === key)
+          uncertain.current = null;
+        warn(e.message);
+      }
       return null;
     } finally {
       lock.current = false;
@@ -277,53 +343,66 @@ export default function Client({ path, landing, demo, iosChrome }) {
       setView([q.get("menu") || "", q.get("id") || ""]);
     };
     sync();
-    const ch = new BroadcastChannel("iz-login");
-    ch.onmessage = () => {
-      if (privatePage) {
-        setData(null);
-        location.replace("/login");
-      } else if (path === "/") location.reload();
-    };
+    const ch =
+      typeof BroadcastChannel === "undefined"
+        ? null
+        : new BroadcastChannel("iz-login");
+    if (ch)
+      ch.onmessage = () => {
+        if (privatePage) {
+          setData(null);
+          location.replace("/login");
+        } else if (path === "/") location.reload();
+      };
     const onShow = (e) => {
       if (e.persisted) location.reload();
     };
-    const esc = (e) => {
-      if (e.key === "Escape") toggle(false);
+    const desktop = window.matchMedia("(min-width: 931px)");
+    const collapse = () => {
+      if (desktop.matches) toggle(false);
     };
     const check = () => {
-      if (privatePage && document.visibilityState === "visible")
-        load().catch(() => {
-          setData(null);
-          location.replace("/login");
-        });
-    };
-    if (privatePage) load().catch((e) => warn(e.message));
-    const timer = window.setInterval(() => {
       if (
         privatePage &&
-        document.visibilityState === "visible" &&
-        !lock.current
+        !lock.current &&
+        document.visibilityState === "visible"
       )
-        load().catch((e) => {
-          if (!(e instanceof TypeError)) {
-            setData(null);
-            location.replace("/login");
-          }
-        });
-    }, 45000);
+        refresh();
+    };
+    if (privatePage) refresh();
+    const timer = window.setInterval(check, 45000);
     window.addEventListener("popstate", sync);
     window.addEventListener("pageshow", onShow);
-    window.addEventListener("keydown", esc);
+    desktop.addEventListener("change", collapse);
+    window.addEventListener("online", check);
     document.addEventListener("visibilitychange", check);
     return () => {
+      latest.current++;
       clearInterval(timer);
-      ch.close();
+      ch?.close();
       window.removeEventListener("popstate", sync);
       window.removeEventListener("pageshow", onShow);
-      window.removeEventListener("keydown", esc);
+      desktop.removeEventListener("change", collapse);
+      window.removeEventListener("online", check);
       document.removeEventListener("visibilitychange", check);
     };
   }, []);
+  useEffect(() => {
+    if (!drawer) return;
+    const trigger = menuButton.current;
+    (
+      document.querySelector<HTMLElement>("aside nav .active") ||
+      document.querySelector<HTMLElement>("aside nav button")
+    )?.focus();
+    const escape = (e) => {
+      if (e.key === "Escape") toggle(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("keydown", escape);
+      trigger?.focus();
+    };
+  }, [drawer]);
   const [page, id] = view,
     me = data?.me;
   useEffect(() => {
@@ -347,10 +426,29 @@ export default function Client({ path, landing, demo, iosChrome }) {
         <Login demo={demo} run={run} iosChrome={iosChrome} />
       ) : path === "/activate" ? (
         <Activate run={run} />
+      ) : !me && loadError ? (
+        <main className="loading">
+          <section className="panel" role="alert">
+            <h2>업무 공간을 불러오지 못했습니다.</h2>
+            <p>연결 상태를 확인한 후 다시 시도하세요.</p>
+            <button className="btn" onClick={refresh}>
+              다시 시도
+            </button>
+          </section>
+        </main>
       ) : !me ? (
-        <div className="loading" role="status" aria-label="업무 공간을 불러오는 중">
+        <div
+          className="loading"
+          role="status"
+          aria-label="업무 공간을 불러오는 중"
+        >
           <span>
-            <img src="/brand/identity/favicon.svg" alt="" width={52} height={52} />
+            <img
+              src="/brand/identity/favicon.svg"
+              alt=""
+              width={52}
+              height={52}
+            />
           </span>
         </div>
       ) : (
@@ -362,13 +460,14 @@ export default function Client({ path, landing, demo, iosChrome }) {
               aria-label="메뉴 닫기"
             />
           )}
-          <aside>
+          <aside id="workMenu">
             <Logo />
             <nav>
               {me.menu.map((name, i) => (
                 <button
                   key={name}
                   className={selected === i ? "active" : ""}
+                  aria-current={selected === i ? "page" : undefined}
                   onClick={() => open(i ? name : "")}
                 >
                   <NavIcon name={name} />
@@ -394,9 +493,12 @@ export default function Client({ path, landing, demo, iosChrome }) {
               </button>
             </footer>
           </aside>
-          <header>
+          <header inert={drawer}>
             <button
               className="burger"
+              ref={menuButton}
+              aria-controls="workMenu"
+              aria-expanded={drawer}
               onClick={() => toggle(!drawer)}
               aria-label="메뉴 열기"
             >
@@ -423,7 +525,13 @@ export default function Client({ path, landing, demo, iosChrome }) {
               <b>{me.roleLabel}</b>
             </a>
           </header>
-          <main className="desk">
+          <main className="desk" inert={drawer}>
+            {loadError && (
+              <p className="notice" role="alert">
+                최신 내역을 불러오지 못했습니다.{" "}
+                <button onClick={refresh}>다시 조회</button>
+              </p>
+            )}
             {path.endsWith("/invite") ? (
               <Invite {...props} />
             ) : path === "/admin/accounts/new" ? (
@@ -446,24 +554,29 @@ export default function Client({ path, landing, demo, iosChrome }) {
           처리 중…
         </div>
       )}
-      {error && (
+      {(error || uncertain.current) && !busy && (
         <div role="alert" className="toast">
-          {error}{" "}
+          {error || "이전 업무의 처리 결과를 대조하세요."}{" "}
           {uncertain.current && (
             <button
               onClick={async () => {
                 const x = uncertain.current;
                 const r = await run("대조", {}, x.key);
-                if (r?.pending) await run(x.action, x.v, x.key);
-                uncertain.current = null;
+                const result = r?.pending ? await run(x.action, x.v, x.key) : r;
+                if (result?.id) {
+                  if (path === "/brand/inbound/new") open("상세", result.id);
+                  else location.reload();
+                }
               }}
             >
               대조 및 재시도
             </button>
           )}
-          <button aria-label="닫기" onClick={() => warn("")}>
-            닫기
-          </button>
+          {!uncertain.current && (
+            <button aria-label="닫기" onClick={() => warn("")}>
+              닫기
+            </button>
+          )}
         </div>
       )}
     </>

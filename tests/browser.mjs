@@ -514,6 +514,107 @@ try {
   await page.waitForTimeout(400);
   assert.equal(await page.locator(".kpis").count(), 0);
   console.log("V3-22,23,29,30,31 · 계정 활성화 및 입고 신청 확인");
+  if (!visual) {
+    await login(users[1]);
+    await width(390, 800);
+    await page.locator(".burger").click();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() =>
+      document.activeElement?.classList.contains("burger"),
+    );
+    await page.locator(".burger").click();
+    await page.getByRole("button", { name: "출고 지시" }).click();
+    const work = page.locator(".work");
+    const search = page.getByLabel("통합 검색");
+    await search.fill("P-091");
+    await work.locator(".line", { hasText: "O-081" }).waitFor();
+    await page.getByRole("button", { name: "초기화" }).click();
+    assert.equal(await search.inputValue(), "");
+    await page.screenshot({ path: dir + "orders-mobile.png" });
+    for (const w of [320, 390, 768, 1280]) {
+      await width(w, 680);
+      assert.ok(
+        await page
+          .locator(".desk")
+          .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+      );
+      await page.getByLabel("새 업무").selectOption("주문 수집");
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor();
+      assert.ok(
+        await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+        "주문 입력 폭 " + w,
+      );
+      await page.keyboard.press("Shift+Tab");
+      assert.ok(
+        await dialog.evaluate((e) => e.contains(document.activeElement)),
+      );
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+    }
+    await page.locator(".orderFile summary").first().click();
+    await page.getByLabel("주문 파일").setInputFiles({
+      name: "test.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        [
+          "화주,채널,주문,행,옵션,수량,결제,주소,버전,셀러,방송",
+          'A,시연,OK-1,1,A1,1,확인,"가상, 주소",1,,',
+          "A,시연,UN-1,1,미등록,1,확인,가상,1,,",
+          "A,시연,BAD-1,1,A1,0,확인,가상,1,,",
+        ].join("\n"),
+      ),
+    });
+    await page
+      .getByText("반영 가능 1건 · 옵션 확인 1건 · 입력 오류 1건")
+      .waitFor();
+    await page
+      .getByRole("button", { name: "미등록 옵션 행 보류 후 매칭" })
+      .click();
+    await page
+      .getByText("반영 가능 1건 · 옵션 확인 0건 · 입력 오류 1건")
+      .waitFor();
+    await page.getByRole("button", { name: "정상 행 반영" }).click();
+    await page
+      .getByText("반영 가능 0건 · 옵션 확인 0건 · 입력 오류 1건")
+      .waitFor();
+    const data = await post("조회");
+    assert.equal(data.docs.filter((d) => d.external === "OK-1").length, 1);
+    assert.equal(data.docs.filter((d) => d.external === "BAD-1").length, 0);
+    assert.ok(!JSON.stringify(data).includes("가상, 주소"));
+    await page.route("**/api", (route) => route.abort());
+    await page.reload();
+    await page.getByRole("button", { name: "다시 시도" }).waitFor();
+    await page.unroute("**/api");
+    await page.getByRole("button", { name: "다시 시도" }).click();
+    await work.waitFor();
+    await login(users[6]);
+    await goto("/brand/inbound/new", ".entry");
+    await page.getByLabel("수량", { exact: true }).fill("77");
+    await page.locator(".entry summary").click();
+    await page.getByLabel("입고 센터").selectOption("2센터");
+    // 서버 저장 후 응답만 유실하고, 첫 대조도 실패시킨다.
+    await page.route(
+      "**/api",
+      async (route) => {
+        const { action } = route.request().postDataJSON();
+        if (action === "입고 신청") await route.fetch();
+        await route.abort();
+      },
+      { times: 2 },
+    );
+    await page.locator(".entry .btn").click();
+    const retry = page.getByRole("button", { name: "대조 및 재시도" });
+    await retry.click();
+    await retry.click();
+    await page.locator(".work h1", { hasText: "입고 · " }).waitFor();
+    const rows = (await post("조회")).docs.filter((d) => d.expected === 77);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].center, "2센터");
+    console.log(
+      "업무 화면 폭, 키보드, 주문 혼합 파일, 조회 복구, 응답 유실 후 단일 신청 확인",
+    );
+  }
 } finally {
   if (visual) {
     results.sort((a, b) => a.n - b.n);

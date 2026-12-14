@@ -1,7 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { Avatar, values } from "./Client";
-import { ask, confirmBox } from "./Dialog";
+import { ask, confirmBox, useModal } from "./Dialog";
 import { share as publicCard } from "./share";
 export const imageFile = (f: File, video = false) =>
   new Promise<string>((ok, no) => {
@@ -22,6 +22,8 @@ export function authPrompt(me) {
     me.id === "superadmin"
       ? "시연 재인증 · 최고관리자 이름을 입력하세요"
       : "현재 비밀번호를 입력하세요",
+    "",
+    me.id !== "superadmin",
   );
 }
 export function goInvite(r) {
@@ -184,6 +186,7 @@ export function Invite({ data, run, path, warn }) {
     user = data.accounts.find((x) => x.id === id);
   const [raw, set] = useState(""),
     [share, show] = useState(false);
+  const modal = useModal(share);
   useEffect(() => {
     if (location.hash) set(location.hash.slice(1));
     history.replaceState(null, "", path);
@@ -212,6 +215,10 @@ export function Invite({ data, run, path, warn }) {
   ].join("\n");
   const valid = !!raw && user.end > Date.now() && !user.active;
   const log = (event) => run("공유 기록", { id, event });
+  const cancelShare = () => {
+    show(false);
+    log("공유 취소");
+  };
   return (
     <section className="invite">
       <div className="between">
@@ -267,7 +274,16 @@ export function Invite({ data, run, path, warn }) {
         </button>
       </div>
       {share && (
-        <div className="modal">
+        <div
+          className="modal"
+          ref={modal}
+          role="dialog"
+          aria-modal="true"
+          aria-label="카카오톡 시연 미리보기"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") cancelShare();
+          }}
+        >
           <section className="panel">
             <h2>카카오톡 시연 미리보기</h2>
             <a className="shareCard" href="/" target="_blank" rel="noreferrer">
@@ -285,13 +301,7 @@ export function Invite({ data, run, path, warn }) {
               <pre>{msg}</pre>
             </details>
             <p>시연 화면입니다. 실제 발송은 하지 않습니다.</p>
-            <button
-              className="soft"
-              onClick={() => {
-                show(false);
-                log("공유 취소");
-              }}
-            >
+            <button className="soft" onClick={cancelShare}>
               공유 취소
             </button>
           </section>
@@ -464,7 +474,7 @@ export function Profile({ data, run, warn }) {
 }
 export async function readRows(file: File) {
   if (file.size > 3000000) throw Error("3MB 이하 파일을 선택하세요");
-  if (file.name.endsWith(".xlsx")) {
+  if (/\.xlsx$/i.test(file.name)) {
     const Excel = await import("exceljs");
     const book = new Excel.Workbook();
     await book.xlsx.load(await file.arrayBuffer());
@@ -477,8 +487,11 @@ export async function readRows(file: File) {
     return rows;
   }
   const csv = await import("papaparse");
-  return csv.default.parse(await file.text(), { skipEmptyLines: true })
-    .data as string[][];
+  const result = csv.default.parse(await file.text(), {
+    skipEmptyLines: "greedy",
+  });
+  if (result.errors.length) throw Error("CSV 구분자와 따옴표를 확인하세요");
+  return result.data as string[][];
 }
 export function Inbound({ data, run, warn }) {
   const [item, set] = useState(data.items[0]?.id),
@@ -488,14 +501,21 @@ export function Inbound({ data, run, warn }) {
   const p = data.items.find((p) => p.id === item);
   if (!p) return <p>상품을 먼저 등록해 주세요.</p>;
   const submit = async (e, draft = false) => {
+    if (extra.some((x) => !x.sku?.trim()))
+      return warn("추가 품목의 옵션 코드를 입력하세요");
+    if (
+      new Set([p.sku, ...extra.map((x) => x.sku.trim())]).size !==
+      extra.length + 1
+    )
+      return warn("같은 옵션은 수량을 합쳐 한 행에 입력하세요");
     const f = Object.fromEntries(new FormData(e)),
       rows = [
         { item, qty: qty.replaceAll(",", ""), file },
         ...extra.map((x) => ({
           item:
-            data.items.find((i) => i.sku === x.sku)?.id ||
+            data.items.find((i) => i.sku === x.sku.trim())?.id ||
             (draft ? item : undefined),
-          pendingSku: data.items.some((i) => i.sku === x.sku)
+          pendingSku: data.items.some((i) => i.sku === x.sku.trim())
             ? undefined
             : x.sku,
           qty: x.qty,
@@ -583,9 +603,16 @@ export function Inbound({ data, run, warn }) {
               onChange={async (e) => {
                 try {
                   const r = await readRows(e.target.files![0]);
-                  more(r.slice(1).map(([sku, qty]) => ({ sku, qty })));
-                } catch {
-                  warn("양식을 확인하세요");
+                  more(
+                    r
+                      .slice(1)
+                      .map(([sku = "", qty = ""]) => ({
+                        sku: sku.trim(),
+                        qty,
+                      })),
+                  );
+                } catch (e) {
+                  warn(e instanceof Error ? e.message : "양식을 확인하세요");
                 }
               }}
             />
@@ -595,7 +622,11 @@ export function Inbound({ data, run, warn }) {
               {["sku", "qty"].map((k) => (
                 <input
                   key={k}
-                  aria-label={k}
+                  aria-label={
+                    "추가 품목 " +
+                    (i + 1) +
+                    (k === "sku" ? " 옵션 코드" : " 수량")
+                  }
                   value={row[k]}
                   onChange={(e) =>
                     more(
@@ -623,6 +654,16 @@ export function Inbound({ data, run, warn }) {
             품목 추가
           </button>
           <div className="pair">
+            <label>
+              입고 센터
+              <select name="center">
+                {data.centers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label>
               LOT
               <input name="lot" />
@@ -657,7 +698,9 @@ export function Inbound({ data, run, warn }) {
           <button
             className="soft"
             type="button"
-            disabled={extra.some((x) => !x.sku)}
+            disabled={
+              !data.create.includes("임시 저장") || extra.some((x) => !x.sku)
+            }
             onClick={(e) => submit(e.currentTarget.form, true)}
           >
             임시 저장
