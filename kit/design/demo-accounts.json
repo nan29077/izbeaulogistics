@@ -1,0 +1,577 @@
+[
+  {
+    "id": "superadmin",
+    "screen": 3,
+    "role": "SUPER_ADMIN",
+    "roleLabel": "최고관리자",
+    "button": "최고관리자",
+    "displayName": "정우진",
+    "avatarId": 2,
+    "avatarUrl": "/brand/avatars/avatar-02.png",
+    "scopeLabel": "전체 운영",
+    "landing": "/admin",
+    "menu": [
+      "전체 현황",
+      "계정·권한",
+      "화주·계약",
+      "창고·재고",
+      "주문·출고",
+      "CS·반품",
+      "정산·손익",
+      "시스템 설정"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "계약 브랜드",
+        "value": "12곳"
+      },
+      {
+        "label": "활성 계정",
+        "value": "37명"
+      },
+      {
+        "label": "초대 대기",
+        "value": "3명"
+      },
+      {
+        "label": "확인 요청",
+        "value": "5건"
+      }
+    ],
+    "sampleRows": [
+      [
+        "계정 요청",
+        "라온뷰티 담당자 등록",
+        "등록 대기",
+        "오늘 16시"
+      ],
+      [
+        "입고 검수",
+        "1센터 파손 상품 8개",
+        "확인 요청",
+        "오늘 17시"
+      ],
+      [
+        "작업 비용",
+        "당월 출고비 명세 검토",
+        "검토 중",
+        "내일 10시"
+      ]
+    ]
+  },
+  {
+    "id": "logistics",
+    "screen": 4,
+    "role": "LOGISTICS_MANAGER",
+    "roleLabel": "물류관리자",
+    "button": "물류관리자",
+    "displayName": "한유리",
+    "avatarId": 14,
+    "avatarUrl": "/brand/avatars/avatar-14.png",
+    "scopeLabel": "1센터",
+    "landing": "/operations",
+    "menu": [
+      "작업 현황",
+      "입고 일정",
+      "재고·실사",
+      "배치도",
+      "출고 지시",
+      "배송 예외",
+      "반품 관리",
+      "작업자 배정"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "입고 예정",
+        "value": "6건"
+      },
+      {
+        "label": "검수 중",
+        "value": "3건"
+      },
+      {
+        "label": "인계 대기",
+        "value": "42건"
+      },
+      {
+        "label": "출고 보류",
+        "value": "4건"
+      }
+    ],
+    "sampleRows": [
+      [
+        "입고 검수",
+        "1센터 검수대 / 라온뷰티",
+        "수량 차이",
+        "오늘 16시"
+      ],
+      [
+        "작업 배정",
+        "A구역 묶음 피킹 18건",
+        "배정 대기",
+        "오늘 17시"
+      ],
+      [
+        "인계 관리",
+        "집하 예정 상자 42건",
+        "인계 대기",
+        "오늘 18시"
+      ]
+    ]
+  },
+  {
+    "id": "warehouse",
+    "screen": 5,
+    "role": "WAREHOUSE_OPERATOR",
+    "roleLabel": "창고작업자",
+    "button": "창고작업자",
+    "displayName": "윤도현",
+    "avatarId": 13,
+    "avatarUrl": "/brand/avatars/avatar-13.png",
+    "scopeLabel": "1센터",
+    "landing": "/warehouse",
+    "menu": [
+      "내 작업",
+      "입고 검수",
+      "적치·이동",
+      "상품 피킹",
+      "포장 검수",
+      "택배 인계",
+      "재고 실사"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "내 작업",
+        "value": "18건"
+      },
+      {
+        "label": "완료",
+        "value": "11건"
+      },
+      {
+        "label": "진행 중",
+        "value": "2건"
+      },
+      {
+        "label": "대기",
+        "value": "5건"
+      }
+    ],
+    "sampleRows": [
+      [
+        "상품 피킹",
+        "A-03-02  /  수분크림 50mL",
+        "2개",
+        "바구니 07"
+      ],
+      [
+        "포장 검수",
+        "작업대 2  /  O-082",
+        "1상자",
+        "대기"
+      ],
+      [
+        "실사 요청",
+        "B-02-01  /  보관 수량 대조",
+        "재확인",
+        "오늘 17시"
+      ]
+    ]
+  },
+  {
+    "id": "cs",
+    "screen": 6,
+    "role": "CS_AGENT",
+    "roleLabel": "CS 담당자",
+    "button": "CS 담당자",
+    "displayName": "최지안",
+    "avatarId": 19,
+    "avatarUrl": "/brand/avatars/avatar-19.png",
+    "scopeLabel": "고객지원팀",
+    "landing": "/cs",
+    "menu": [
+      "상담함",
+      "주문 검색",
+      "배송 추적",
+      "취소·교환",
+      "회수·반품",
+      "재발송",
+      "브랜드 회신"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "신규",
+        "value": "12건"
+      },
+      {
+        "label": "확인 중",
+        "value": "6건"
+      },
+      {
+        "label": "회신 대기",
+        "value": "4건"
+      },
+      {
+        "label": "기한 임박",
+        "value": "2건"
+      }
+    ],
+    "sampleRows": [
+      [
+        "상품 누락",
+        "O-081  /  수분크림 1개",
+        "창고 확인",
+        "오늘 16시"
+      ],
+      [
+        "반품 회수",
+        "O-064  /  회수 지연",
+        "택배 확인",
+        "오늘 17시"
+      ],
+      [
+        "옵션 교환",
+        "O-073  /  사이즈 변경",
+        "회신 대기",
+        "내일 10시"
+      ]
+    ]
+  },
+  {
+    "id": "purchasing",
+    "screen": 7,
+    "role": "BUYER",
+    "roleLabel": "매입담당자",
+    "button": "매입담당자",
+    "displayName": "김준호",
+    "avatarId": 23,
+    "avatarUrl": "/brand/avatars/avatar-23.png",
+    "scopeLabel": "자사 매입",
+    "landing": "/purchasing",
+    "menu": [
+      "발주 대장",
+      "공급처",
+      "위탁 보충",
+      "매입 납기",
+      "입고 차이",
+      "발주 추천"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "발주 대기",
+        "value": "6건"
+      },
+      {
+        "label": "납기 임박",
+        "value": "3건"
+      },
+      {
+        "label": "입고 차이",
+        "value": "2건"
+      },
+      {
+        "label": "보충 추천",
+        "value": "8건"
+      }
+    ],
+    "sampleRows": [
+      [
+        "발주 검토",
+        "보충 추천 168개 / 7상자",
+        "승인 대기",
+        "오늘 16시"
+      ],
+      [
+        "잔량 확인",
+        "라온뷰티 20개 미도착",
+        "납기 회신",
+        "오늘 17시"
+      ],
+      [
+        "매입 발주",
+        "자사 소유분 30개",
+        "인수 확인",
+        "내일 10시"
+      ]
+    ]
+  },
+  {
+    "id": "billing",
+    "screen": 8,
+    "role": "BILLING",
+    "roleLabel": "정산담당자",
+    "button": "정산담당자",
+    "displayName": "장수진",
+    "avatarId": 7,
+    "avatarUrl": "/brand/avatars/avatar-07.png",
+    "scopeLabel": "운영비 정산",
+    "landing": "/billing",
+    "menu": [
+      "물류비 마감",
+      "계약 요율",
+      "작업 명세",
+      "운임 대조",
+      "월별 정산",
+      "이의 내역",
+      "손익 분석"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "정산 대상",
+        "value": "12곳"
+      },
+      {
+        "label": "검토 완료",
+        "value": "7곳"
+      },
+      {
+        "label": "확인 중",
+        "value": "3곳"
+      },
+      {
+        "label": "이의 접수",
+        "value": "2곳"
+      }
+    ],
+    "sampleRows": [
+      [
+        "물류비",
+        "기본 포장비 100상자",
+        "90,000원",
+        "검토 중"
+      ],
+      [
+        "추가 작업",
+        "추가 피킹 수량 60개",
+        "6,000원",
+        "검토 중"
+      ],
+      [
+        "합계",
+        "보관료·배송비·세금 제외",
+        "96,000원",
+        "확인 대기"
+      ]
+    ]
+  },
+  {
+    "id": "brand-a",
+    "screen": 9,
+    "role": "BRAND_ADMIN",
+    "roleLabel": "브랜드 관리자",
+    "button": "브랜드 A",
+    "displayName": "정서윤",
+    "avatarId": 1,
+    "avatarUrl": "/brand/avatars/avatar-01.png",
+    "scopeLabel": "라온뷰티",
+    "landing": "/brand",
+    "menu": [
+      "운영 현황",
+      "상품·재고",
+      "입고 신청·내역",
+      "출고·배송",
+      "CS·반품",
+      "정산·보고서",
+      "알림·승인"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "실제 입고",
+        "value": "980개"
+      },
+      {
+        "label": "누적 출고",
+        "value": "320개"
+      },
+      {
+        "label": "창고 보유",
+        "value": "660개"
+      },
+      {
+        "label": "판매 가능",
+        "value": "442개"
+      }
+    ],
+    "sampleRows": [
+      [
+        "입고 차이",
+        "1,000개 중 20개 미도착",
+        "일정 회신",
+        "오늘 17시"
+      ],
+      [
+        "파손 확인",
+        "격리 상품 8개 사진 확인",
+        "처리 선택",
+        "내일 10시"
+      ],
+      [
+        "고객 문의",
+        "O-081  /  수분크림 1개 누락",
+        "창고 확인 중",
+        "오늘 16시"
+      ]
+    ]
+  },
+  {
+    "id": "brand-b",
+    "screen": 10,
+    "role": "BRAND_ADMIN",
+    "roleLabel": "브랜드 관리자",
+    "button": "브랜드 B",
+    "displayName": "이현승",
+    "avatarId": 4,
+    "avatarUrl": "/brand/avatars/avatar-04.png",
+    "scopeLabel": "모아웨어",
+    "landing": "/brand",
+    "menu": [
+      "운영 현황",
+      "상품·재고",
+      "입고 신청·내역",
+      "출고·배송",
+      "CS·반품",
+      "정산·보고서",
+      "알림·승인"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "실제 입고",
+        "value": "500개"
+      },
+      {
+        "label": "누적 출고",
+        "value": "180개"
+      },
+      {
+        "label": "창고 보유",
+        "value": "320개"
+      },
+      {
+        "label": "판매 가능",
+        "value": "270개"
+      }
+    ],
+    "sampleRows": [
+      [
+        "입고 일정",
+        "봄 니트 3종  /  12상자",
+        "일정 확정",
+        "내일 10시"
+      ],
+      [
+        "재고 변동",
+        "베이지 니트 M  /  15개",
+        "출고 완료",
+        "오늘 14시"
+      ],
+      [
+        "고객 문의",
+        "O-092  /  사이즈 교환",
+        "회수 중",
+        "오늘 17시"
+      ]
+    ]
+  },
+  {
+    "id": "brand-viewer",
+    "screen": 11,
+    "role": "BRAND_VIEWER",
+    "roleLabel": "브랜드 조회 전용",
+    "button": "브랜드 조회",
+    "displayName": "임가람",
+    "avatarId": 26,
+    "avatarUrl": "/brand/avatars/avatar-26.png",
+    "scopeLabel": "라온뷰티",
+    "landing": "/brand",
+    "menu": [
+      "운영 현황",
+      "입고 내역",
+      "상품·재고",
+      "출고 내역",
+      "CS 처리 현황"
+    ],
+    "stickyActions": [
+      "메인으로",
+      "로그아웃"
+    ],
+    "settings": "내 설정",
+    "sampleKpis": [
+      {
+        "label": "실제 입고",
+        "value": "980개"
+      },
+      {
+        "label": "누적 출고",
+        "value": "320개"
+      },
+      {
+        "label": "창고 보유",
+        "value": "660개"
+      },
+      {
+        "label": "판매 가능",
+        "value": "442개"
+      }
+    ],
+    "sampleRows": [
+      [
+        "입고 현황",
+        "1,000개 중 980개 도착",
+        "검수 완료",
+        "오늘 11시"
+      ],
+      [
+        "상품 판정",
+        "파손 상품 8개 격리",
+        "보류",
+        "오늘 12시"
+      ],
+      [
+        "고객 문의",
+        "O-081  /  수분크림 1개 누락",
+        "창고 확인 중",
+        "오늘 16시"
+      ]
+    ]
+  }
+]

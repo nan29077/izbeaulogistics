@@ -1,0 +1,22 @@
+{
+  "testClock": "2026-12-14T15:00:00+09:00",
+  "note": "시연·회귀 시험 전용. 별도 시나리오는 동일 원장에 중복 적재하지 않는다. 모아웨어 예약과 안전재고 배분은 시안 판매 가능 합계에 맞춘 예시다.",
+  "brandA": {
+    "org": "A유통", "brand": "라온뷰티", "item": "수분크림 50mL", "sku": "CR-050", "ownership": "CONSIGNMENT",
+    "expected": 1000, "received": 980, "short": 20, "accepted": 972, "quarantined": 8,
+    "handover": { "storefront": 190, "live": 95, "retail": 30, "sample": 5 },
+    "locations": { "A-03-02": 400, "B-02-01": 212, "staging": 40, "quarantine": 8 },
+    "reservedShelf": 140, "reservedStaging": 40, "safety": 30, "onHand": 660, "available": 442,
+    "case": { "order": "O-081", "lot": "L01", "box": "P-091", "broadcast": 12, "units": 2, "missing": 1, "handoverKST": "2026-12-14T14:20:00+09:00" }
+  },
+  "companyOwned": { "brand": "라온뷰티", "sku": "CR-050", "ownership": "PURCHASED", "onHand": 30 },
+  "brandB": { "brand": "모아웨어", "item": "코튼 니트", "sku": "KN-022", "received": 500, "handed": 180, "onHand": 320, "exampleReserved": 40, "exampleSafety": 10, "available": 270 },
+  "independentCases": {
+    "live": {"start":442,"hold":200,"remaining":242,"converted":150,"released":50,"availableAfter":292},
+    "ownership": {"consigned":70,"purchased":30,"consignedOrder":80,"short":10},
+    "cartons": {"packSize":24,"cartons":3,"singles":2,"units":74},
+    "bundle": {"cream":21,"mask":7,"perSetCream":2,"perSetMask":1,"sets":7},
+    "procurement": {"daily":40,"lead":5,"review":3,"safety":30,"normal":180,"reserved":40,"scheduled":50,"packSize":24,"suggested":168},
+    "billing": {"boxes":100,"units":160,"basePerBoxKRW":900,"includedPerBox":1,"additionalPerUnitKRW":100,"expectedKRW":96000}
+  }
+}

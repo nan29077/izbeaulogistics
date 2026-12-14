@@ -1,0 +1,130 @@
+[
+  {
+    "page": 1,
+    "screen": "home",
+    "png": "screens/01-home.png",
+    "url": "/",
+    "referenceWidth": 1440,
+    "referenceHeight": 1054
+  },
+  {
+    "page": 2,
+    "screen": "login",
+    "png": "screens/02-login.png",
+    "url": "/login",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 3,
+    "screen": "superadmin",
+    "png": "screens/03-superadmin.png",
+    "url": "/admin",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 4,
+    "screen": "logistics",
+    "png": "screens/04-logistics.png",
+    "url": "/operations",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 5,
+    "screen": "warehouse",
+    "png": "screens/05-warehouse.png",
+    "url": "/warehouse",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 6,
+    "screen": "cs",
+    "png": "screens/06-cs.png",
+    "url": "/cs",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 7,
+    "screen": "purchasing",
+    "png": "screens/07-purchasing.png",
+    "url": "/purchasing",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 8,
+    "screen": "billing",
+    "png": "screens/08-billing.png",
+    "url": "/billing",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 9,
+    "screen": "brand-a",
+    "png": "screens/09-brand-a.png",
+    "url": "/brand",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 10,
+    "screen": "brand-b",
+    "png": "screens/10-brand-b.png",
+    "url": "/brand",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 11,
+    "screen": "brand-viewer",
+    "png": "screens/11-brand-viewer.png",
+    "url": "/brand",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 12,
+    "screen": "account-create",
+    "png": "screens/12-account-create.png",
+    "url": "/admin/accounts/new",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 13,
+    "screen": "account-share",
+    "png": "screens/13-account-share.png",
+    "url": "/admin/accounts/{id}/invite",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 14,
+    "screen": "profile",
+    "png": "screens/14-profile.png",
+    "url": "/settings/profile",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 15,
+    "screen": "activation",
+    "png": "screens/15-activation.png",
+    "url": "/activate",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  },
+  {
+    "page": 16,
+    "screen": "inbound-request",
+    "png": "screens/16-inbound-request.png",
+    "url": "/brand/inbound/new",
+    "referenceWidth": 1440,
+    "referenceHeight": 889
+  }
+]

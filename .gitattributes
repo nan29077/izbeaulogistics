@@ -1,0 +1,6 @@
+00_START_HERE.txt -text
+kit/** -text
+*.pdf binary
+CODEX_PROMPT.md -text
+*.bat -text
+public/brand/** -text

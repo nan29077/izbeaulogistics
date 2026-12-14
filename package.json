@@ -1,0 +1,44 @@
+{
+  "name": "izbeaulogistics",
+  "version": "4.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "setup:local": "node scripts/setup.mjs",
+    "dev": "node kit/preview.mjs serve",
+    "build": "next build --webpack",
+    "lint": "eslint app lib tests scripts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node tests/serve.mjs",
+    "test:visual": "node tests/serve.mjs visual",
+    "test:windows": "node tests/windows.mjs",
+    "test:production": "node tests/production.mjs",
+    "import:preview": "node scripts/import.mjs",
+    "backup": "node scripts/archive.mjs backup",
+    "restore": "node scripts/archive.mjs restore"
+  },
+  "dependencies": {
+    "next": "^16.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "pg": "^8.16.0",
+    "sharp": "^0.34.5",
+    "exceljs": "^4.4.0",
+    "papaparse": "^5.5.3",
+    "bwip-js": "^4.7.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "playwright": "^1.58.0",
+    "eslint": "^9.39.0",
+    "typescript-eslint": "^8.50.0",
+    "prettier": "^3.7.0",
+    "pixelmatch": "^7",
+    "pngjs": "^7"
+  }
+}

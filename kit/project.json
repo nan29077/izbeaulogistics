@@ -1,0 +1,27 @@
+{
+  "version": "4.1",
+  "name": "이즈뷰 물류다",
+  "wordmark": "IZ:BEAU / LOGISTICS:DA",
+  "slug": "izbeaulogistics",
+  "root": "E:\\프로젝트\\이즈뷰물류다",
+  "repository": "https://github.com/nan29077/izbeaulogistics",
+  "origin": "https://github.com/nan29077/izbeaulogistics.git",
+  "appDir": ".",
+  "host": "127.0.0.1",
+  "port": 3097,
+  "url": "http://localhost:3097",
+  "start": "미리보기 시작.bat",
+  "stop": "미리보기 종료.bat",
+  "assets": {
+    "logo": "/brand/identity/logo.svg",
+    "symbol": "/brand/identity/symbol.svg",
+    "favicon": "/brand/identity/favicon.svg",
+    "shortcutIcon": "/favicon.ico",
+    "apple": "/brand/identity/apple-touch-icon.png",
+    "hero": "/brand/hero.png",
+    "login": "/brand/login.png",
+    "share": "/brand/share.png"
+  },
+  "logoAlignment": "left, text only",
+  "iconStyle": "blue and pink paper plane"
+}

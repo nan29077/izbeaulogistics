@@ -1,0 +1,27 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화면 시안 | 이즈뷰 물류다</title><link rel="icon" href="/favicon.ico">
+<style>
+@font-face{font-family:iz;src:url(/font.woff)}*{box-sizing:border-box}body{margin:0;background:#edf3fa;font:15px iz,system-ui;color:#1a3255}header,footer{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px;background:#fff}header{position:sticky;top:0;z-index:2;box-shadow:0 1px 6px #17355410}footer{color:#526580;font-size:14px;text-align:center}strong{font-size:14px;background:#ffe6f0;color:#91345e;border-radius:20px;padding:6px 15px}button,select{font:inherit;color:#174e94;background:#e7f4ff;border:0;border-radius:9px;padding:8px 14px;cursor:pointer;min-height:40px}button:hover{background:#cfe9ff}select{background:#f2f5fa;color:#172f53}main{max-width:1440px;margin:16px auto;box-shadow:0 5px 30px #172f5312}figure{margin:0;position:relative}img{display:block;width:100%}a.hot{position:absolute;border-radius:6px}a.hot:focus-visible,a.hot:hover{outline:2px solid #4083d8;background:#9dd0fd30}#links{display:contents}@media(max-width:670px){header{gap:6px}button,select{font-size:13px;padding:6px 9px}strong{display:none}main{overflow:auto}figure{min-width:870px}}
+</style></head>
+<body><header><strong>개발 전 시안</strong><button id="prev">이전</button><select id="pages" aria-label="화면 선택"></select><button id="next">다음</button><button id="home">메인</button><button id="login">계정 선택</button></header>
+<main><figure><img id="shot" alt="화면 시안"><div id="links"></div></figure></main>
+<footer>시안 미리보기입니다. 로그인·신청·저장·공유는 실행되지 않습니다. 상단 목록에서 16개 화면을 선택하세요.</footer>
+<script type="module">
+const list=await (await fetch('/views.json')).json(),el=id=>document.getElementById(id)
+for(const [i,r] of list.entries())el('pages').add(new Option(String(i+1).padStart(2,'0')+'  '+r.title,i+1))
+let num=1
+function go(n){location.hash=String(n)}
+function render(){
+ const n=Number(location.hash.slice(1));num=Number.isInteger(n)&&n>=1&&n<=list.length?n:1
+ const v=list[num-1];el('pages').value=num;el('shot').src='/screen/'+num;el('shot').alt=v.title+' 시안';el('links').replaceChildren()
+ document.title=v.title+' 시안 | 이즈뷰 물류다'
+ for(const [target,x,y,w,h] of v.links){
+ const a=document.createElement('a');a.className='hot';a.href='#'+target;a.title=list[target-1].title;a.setAttribute('aria-label',a.title)
+ Object.assign(a.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});el('links').append(a)
+ }
+ document.querySelector('main').scrollLeft=0;window.scrollTo(0,0)
+}
+el('pages').onchange=e=>go(e.target.value);el('home').onclick=()=>go(1);el('login').onclick=()=>go(2)
+el('prev').onclick=()=>go(num===1?16:num-1);el('next').onclick=()=>go(num%16+1)
+window.addEventListener('hashchange',render);render()
+</script></body></html>

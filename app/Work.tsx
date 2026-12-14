@@ -1,0 +1,1255 @@
+"use client";
+import { useState, useRef, useEffect } from "react";
+import { Camera, Labels } from "./Tools";
+import { parseScan } from "../lib/scan.mjs";
+import { fields } from "../lib/permissions.mjs";
+import { authPrompt, imageFile, readRows } from "./Forms";
+import { values } from "./Client";
+const labels = {
+  pendingSku: "미등록 옵션",
+  confirmPack: "동봉물 확인",
+  provider: "연동 대상",
+  operation: "처리 업무",
+  deadline: "출고 마감",
+  carrier: "택배사",
+  pallet: "팔레트 수",
+  appointment: "납품 예약",
+  packing: "포장 지시",
+  slip: "거래명세서 번호",
+  receipt: "인수증 번호",
+  gift: "사은품 지시",
+  insert: "동봉물 지시",
+  group: "신청 묶음",
+  releaseAt: "유예 종료 시각",
+  method: "조립 방법",
+  parts: "구성 (SKU*수량,SKU*수량)",
+  orders: "주문 건수",
+  sales: "판매 인계",
+  samples: "샘플·협찬",
+  boxCount: "상자 수",
+  delay: "배송 예외",
+  claims: "상담 건수",
+  missing: "누락 문의",
+  open: "미해결",
+  soon: "30일 이내 기한",
+  idle: "체류일",
+  revenue: "청구액",
+  margin: "공헌이익",
+  date: "예정일",
+  qty: "수량",
+  transport: "운송 방식",
+  lot: "LOT",
+  expiry: "소비기한",
+  phone: "연락처",
+  note: "사유·내용",
+  worker: "작업자",
+  tracking: "운송장",
+  scan: "상품 또는 옵션 스캔",
+  cartons: "상자 수",
+  singles: "낱개 수",
+  bad: "파손",
+  carton: "상자 식별값",
+  serial: "일련번호",
+  to: "도착 위치",
+  from: "출발 위치",
+  count: "실사 수량",
+  tags: "RFID 태그 (쉼표 구분)",
+  type: "조정 유형",
+  external: "외부 주문번호",
+  line: "주문상품 번호",
+  channel: "판매처 계정·채널",
+  paid: "결제",
+  address: "시연 배송지",
+  version: "변경 버전",
+  seller: "셀러",
+  broadcast: "방송",
+  campaign: "캠페인",
+  education: "교육 계정",
+  basket: "바구니",
+  measured: "실측 g",
+  box: "상자",
+  delivery: "배송 상태",
+  parent: "원문서 번호",
+  title: "유형·항목",
+  due: "처리 기한",
+  priority: "우선순위",
+  answer: "결정",
+  status: "처리 단계",
+  cost: "내부 원가",
+  liability: "귀책",
+  good: "정상 적치",
+  decision: "잔량 판정",
+  supplier: "공급처",
+  price: "단가",
+  discount: "할인",
+  tax: "세금",
+  terms: "계약 조건",
+  brand: "브랜드",
+  owner: "소유자",
+  name: "명칭",
+  sku: "옵션 코드",
+  barcode: "바코드 (쉼표 구분)",
+  pack: "상자당 수량",
+  safety: "안전재고",
+  weight: "개당 무게 g",
+  size: "규격",
+  storage: "보관 조건",
+  option: "외부 옵션",
+  base: "기본료",
+  extra: "추가 단가",
+  month: "정산 월",
+  delta: "조정량",
+  org: "화주",
+  contract: "계약 번호",
+  end: "종료일",
+  mode: "연결 모의",
+  expected: "예정",
+  arrived: "도착",
+  put: "적치",
+  short: "미도착",
+  acceptanceShort: "정상 인수 부족",
+  state: "상태",
+  remaining: "예약 잔량",
+  handed: "인계",
+  received: "입고",
+  returns: "반품",
+  held: "보류·격리",
+  onHand: "보유",
+  available: "판매 가능",
+  shortage: "부족",
+  reserved: "주문 예약",
+  live: "행사 예약",
+  reason: "사유",
+  doc: "문서",
+  at: "시각",
+  actor: "담당",
+  total: "금액",
+  pending: "미처리",
+  recipient: "수취처",
+  reship: "재발송",
+  hold: "보류 사유",
+  confirmed: "확정 수량",
+  inbound: "연결 입고",
+  followup: "차이 회신",
+  nextDate: "다음 일정",
+  item: "상품",
+  location: "위치",
+  source: "원입고",
+  device: "단말",
+  prints: "인쇄 횟수",
+  shipped: "인계 시각",
+  warehouse: "창고",
+  refund: "환불",
+  before: "전산 수량",
+  id: "번호",
+  kind: "구분",
+  agent: "상담 담당",
+  creator: "작성자",
+  start: "시작",
+  action: "업무",
+  result: "결과",
+  by: "처리자",
+};
+const menus = {
+  "입고 일정": "입고",
+  "입고 검수": "입고",
+  "입고 신청·내역": "입고",
+  "입고 내역": "입고",
+  "입고 차이": "입고",
+  "주문 검색": "주문",
+  "배송 추적": "주문",
+  "출고 지시": "주문",
+  "배송 예외": "주문",
+  "상품 피킹": "주문",
+  "포장 검수": "주문",
+  "택배 인계": "주문",
+  "출고·배송": "주문",
+  "출고 내역": "주문",
+  "주문·출고": "주문",
+  "반품 관리": "반품",
+  "회수·반품": "반품",
+  "취소·교환": "주문",
+  "CS·반품": "상담",
+  "CS 처리 현황": "상담",
+  재발송: "상담",
+  "브랜드 회신": "상담",
+  "매입 납기": "발주",
+  "위탁 보충": "발주",
+  "물류비 마감": "정산",
+  "작업 명세": "비용",
+  "월별 정산": "정산",
+  "계약 요율": "요율",
+  "정산·보고서": "정산",
+  "정산·손익": "정산",
+  "이의 내역": "정산",
+  "운임 대조": "비용",
+  "적치·이동": "입고",
+  "재고 실사": "실사",
+  "재고·실사": "실사",
+  "화주·계약": "계약",
+  "시스템 설정": "연동",
+  "작업자 배정": "전체",
+  "알림·승인": "알림",
+};
+const selects = {
+  confirmPack: ["미확인", "확인"],
+  provider: [
+    "공급처",
+    "판매처",
+    "택배",
+    "셀러브릭스",
+    "회계",
+    "고객 알림",
+    "톡톡",
+  ],
+  operation: [
+    "주문 수집",
+    "주문 변경",
+    "주문 취소",
+    "발송 결과",
+    "송장 등록",
+    "송장 취소",
+    "회수",
+    "추적",
+    "운임",
+    "정산",
+    "승인된 안내",
+    "공급 요청",
+  ],
+  method: ["선조립", "주문 조립"],
+  type: ["감소", "증가", "폐기", "공급처 반송", "소유권 변경"],
+  transport: ["차량 배송", "택배"],
+  paid: ["확인", "미확인"],
+  delivery: ["집하", "배송 중", "배송 완료", "지연", "미집하", "반송", "분실"],
+  priority: ["보통", "긴급"],
+  answer: ["승인", "반려"],
+  status: ["확인 중", "창고 확인 중", "고객 안내", "종결", "재개"],
+  liability: ["당사", "고객", "브랜드", "배송사"],
+  decision: ["불량", "재포장", "보류", "반송", "폐기 대기"],
+  owner: ["위탁", "자사"],
+  mode: ["정상", "오류", "불명"],
+};
+function Fields({ row }) {
+  return (
+    <dl>
+      {Object.entries(row)
+        .filter(
+          ([k, v]) =>
+            labels[k] &&
+            v !== null &&
+            v !== undefined &&
+            v !== "" &&
+            typeof v !== "object",
+        )
+        .map(([k, v]) => (
+          <div key={k}>
+            <dt>{labels[k]}</dt>
+            <dd>
+              {typeof v === "boolean"
+                ? v
+                  ? "예"
+                  : "아니요"
+                : typeof v === "number"
+                  ? v.toLocaleString("ko-KR")
+                  : String(v)}
+            </dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+function signal(ok) {
+  try {
+    const c = new AudioContext(),
+      osc = c.createOscillator(),
+      gain = c.createGain();
+    osc.frequency.value = ok ? 850 : 210;
+    gain.gain.value = 0.04;
+    osc.connect(gain).connect(c.destination);
+    osc.start();
+    osc.stop(c.currentTime + 0.12);
+    osc.onended = () => c.close();
+    navigator.vibrate?.(ok ? 50 : 200);
+  } catch {}
+}
+function Action({ name, data, run, close, doc, item, warn, open }) {
+  const [file, attach] = useState("");
+  const p =
+    data.items.find((i) => i.id === (doc?.item || item)) || data.items[0];
+  const boxes = data.boxes.filter((b) => b.doc === doc?.id);
+  const c = p?.cells.find(
+    (x) => !x.hold && !["피킹장", "인계 대기"].includes(x.location),
+  );
+  const initial = {
+    sku: doc?.pendingSku || (doc && p?.sku),
+    item: p?.id,
+    date: data.day,
+    month: data.day.slice(0, 7),
+    qty: doc?.pending || doc?.qty || 1,
+    lot: doc?.lot || doc?.picked?.[0]?.lot || c?.lot || "",
+    bad: 0,
+    cartons: 0,
+    singles: doc?.expected ? doc.expected - doc.arrived : 1,
+    from: c?.location,
+    to: "A-03-02",
+    safety: 0,
+    pack: 24,
+    version: 1,
+    line: "1",
+    base: 900,
+    extra: 100,
+    cost: 0,
+    worker: doc?.worker,
+    good: doc?.pending,
+  };
+  const options = {
+    ...selects,
+    mode:
+      doc?.status === "결과 조회 필요"
+        ? ["조회 완료", "미처리 확인"]
+        : selects.mode,
+    brand: data.brands,
+    worker: data.workers,
+    box: boxes.map((x) => ({ id: x.id, name: x.id + " · " + x.qty + "개" })),
+    item: data.items.map((x) => ({
+      id: x.id,
+      name: x.name + " / " + x.sku + " · " + x.owner,
+    })),
+  };
+  const submit = async (e) => {
+    e.preventDefault();
+    const f = values(e);
+    const r = await run(name, {
+      ...f,
+      id: doc?.id,
+      item: doc?.item || f.item || p?.id,
+      file,
+    });
+    if ("scan" in f || name === "인계") signal(!!r);
+    if (r) {
+      close();
+      open("상세", r.id);
+    }
+  };
+  return (
+    <div
+      className="modal"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
+      <form onSubmit={submit} className="panel" role="dialog" aria-label={name}>
+        <div className="between">
+          <h2>{name}</h2>
+          <button type="button" onClick={close}>
+            취소
+          </button>
+        </div>
+        {doc && (
+          <p>
+            {doc.id} · {p?.name} · {p?.sku} · {doc.state}{" "}
+            {doc.expected &&
+              " / 도착 " + doc.arrived + " / 예정 " + doc.expected}
+          </p>
+        )}
+        {name === "포장" && (
+          <p>중량 등록 시 상품 합계 + 포장재 20g, 허용 오차 10g</p>
+        )}
+        <div className="pair">
+          {[
+            ...(!doc && !["상품 등록", "위치 등록", "계약 등록"].includes(name)
+              ? ["item"]
+              : []),
+            ...fields[name].split(" ").filter(Boolean),
+          ].map((k) => (
+            <label key={k}>
+              {labels[k]}
+              {options[k] ? (
+                <select name={k} defaultValue={initial[k]}>
+                  {options[k].map((x) => (
+                    <option value={x.id || x} key={x.id || x}>
+                      {x.name || x}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  name={k}
+                  defaultValue={initial[k]}
+                  autoFocus={k === "scan"}
+                  type={
+                    ["releaseAt", "due", "appointment", "deadline"].includes(k)
+                      ? "datetime-local"
+                      : ["date", "expiry", "end"].includes(k)
+                        ? "date"
+                        : k === "month"
+                          ? "month"
+                          : "text"
+                  }
+                  autoComplete="off"
+                  onKeyDown={(e) => {
+                    if (k === "scan" && e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.form
+                        ?.querySelector<HTMLInputElement>(
+                          "input:not([name=scan])",
+                        )
+                        ?.focus();
+                    }
+                  }}
+                />
+              )}
+            </label>
+          ))}
+        </div>
+        {["증빙 추가", "입고 검수"].includes(name) && (
+          <label>
+            사진{name === "증빙 추가" && " 또는 MP4"}
+            <input
+              type="file"
+              accept={name === "증빙 추가" ? "image/*,video/mp4" : "image/*"}
+              onChange={async (e) => {
+                try {
+                  attach(
+                    await imageFile(e.target.files![0], name === "증빙 추가"),
+                  );
+                } catch (e: any) {
+                  warn(e.message);
+                }
+              }}
+            />
+          </label>
+        )}
+        <div className="actions">
+          <button className="btn">{name} 확인</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+function Orders({ data, run, warn }) {
+  const [list, set] = useState<any[]>([]);
+  const parsed = list.map(
+    ([
+      brand,
+      channel,
+      external,
+      line,
+      option,
+      qty,
+      paid,
+      address,
+      version,
+      seller,
+      broadcast,
+    ]) => {
+      const matches = data.items.filter(
+        (p) =>
+          p.brand === brand &&
+          (p.id === option || p.sku === option || p.option === option),
+      );
+      const old = data.docs.find(
+        (d) =>
+          d.external === external &&
+          d.channel === channel &&
+          d.line === line &&
+          d.brand === brand,
+      );
+      const item =
+        matches.length === 1
+          ? matches[0]
+          : matches.find((p) => p.id === option);
+      const error = !item
+        ? "옵션 또는 소유자 확인"
+        : !external || !channel || !line || !Number.isInteger(+qty) || +qty < 1
+          ? "필수값 오류"
+          : "";
+      return {
+        error,
+        info:
+          error ||
+          (old
+            ? old.version >= +version
+              ? "중복"
+              : "변경 " + old.qty + " → " + qty
+            : "신규") + (!address || paid !== "확인" ? " · 보류" : ""),
+        item: item?.id,
+        channel,
+        external,
+        line,
+        qty,
+        paid: paid === "확인" ? "확인" : "미확인",
+        address,
+        version,
+        seller,
+        broadcast,
+      };
+    },
+  );
+  return (
+    <details className="panel">
+      <summary>주문 파일 미리보기 · CSV / XLSX</summary>
+      <a href="/order-template.csv" download>
+        주문 양식 다운로드
+      </a>
+      <p>
+        화주 ID, 판매처, 주문번호, 행 번호, 외부 옵션, 수량, 결제(확인), 시연
+        배송지, 버전, 셀러, 방송 순서입니다. 첫 행은 제목입니다.
+      </p>
+      <input
+        type="file"
+        accept=".csv,.xlsx"
+        onChange={async (e) => {
+          try {
+            set((await readRows(e.target.files![0])).slice(1));
+          } catch {
+            warn("파일을 읽을 수 없습니다");
+          }
+        }}
+      />
+      {parsed.map((x, i) => (
+        <div key={i}>
+          {i + 2}행 · {x.info}
+          <input
+            aria-label="오류 행 수정"
+            value={list[i].join(",")}
+            onChange={(e) =>
+              set(list.map((r, j) => (i === j ? e.target.value.split(",") : r)))
+            }
+          />
+        </div>
+      ))}
+      {list.length > 0 && (
+        <button
+          className="soft"
+          onClick={async () => {
+            const r = await run("일괄 주문", {
+              rows: parsed.filter((x) => !x.error),
+            });
+            if (r) set(list.filter((_, i) => parsed[i].error));
+          }}
+        >
+          정상 행 반영
+        </button>
+      )}
+    </details>
+  );
+}
+export default function Work(props) {
+  const { data, open, run, page, id, warn } = props,
+    { me, items, docs, boxes, moves, holds, accounts, brands, tasks } = data;
+  const [tab, choose] = useState(menus[page] || page),
+    [query, search] = useState(""),
+    [action, show] = useState(""),
+    [target, select] = useState<any>(null),
+    [image, pic] = useState(""),
+    [audit, history] = useState<any[]>([]),
+    [period, since] = useState(""),
+    [filter, by] = useState(""),
+    [question, ask] = useState("");
+  const [camera, cam] = useState(false),
+    [report, stats] = useState<any[]>([]);
+  const [sku, setSku] = useState(items[0]?.id),
+    [recommend, recalc] = useState<any>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const d = docs.find((x) => x.id === id),
+    p = items.find((x) => x.id === (d?.item || sku)) || items[0];
+  const listData = page === "지표" ? data.kpis[+id] : null;
+  const key = query.trim().toLowerCase();
+  const matches = (x) => JSON.stringify(x).toLowerCase().includes(key);
+  const filtered = docs.filter(
+    (x) =>
+      (!period || x.at.slice(0, 10) >= period) &&
+      (!filter || x.state === filter) &&
+      (matches(x) ||
+        matches(boxes.filter((b) => b.doc === x.id)) ||
+        matches(items.find((i) => i.id === x.item) || {})),
+  );
+  const work =
+    tab === "상세" && !d
+      ? accounts.some((x) => x.id === id)
+        ? "계정·권한"
+        : tasks.some((x) => x.id === id)
+          ? "내 업무"
+          : id === "계정·권한"
+            ? "계정·권한"
+            : id === "정산"
+              ? "정산"
+              : menus[id] ||
+                {
+                  "발주 검토": "발주 추천",
+                  "작업 배정": "전체",
+                  "잔량 확인": "입고",
+                  "매입 발주": "발주",
+                  "재고 변동": "상품·재고",
+                  "인계 관리": "주문",
+                  "반품 회수": "반품",
+                  "옵션 교환": "상담",
+                  "실사 요청": "실사",
+                }[id] ||
+                "전체"
+      : tab;
+  const tabs = Array.from(
+    new Set([
+      "전체",
+      "상품·재고",
+      ...docs.map((r) => r.kind),
+      ...(!me.viewer ? ["알림"] : []),
+      ...(!me.partner ? ["내 업무", "배치도", "발주 추천"] : []),
+      ...(me.admin ? ["계정·권한", "계약", "연동", "감사"] : []),
+      "보고서",
+      "업무 비서",
+    ]),
+  );
+  const direct = ["상품·재고", "창고·재고", "배치도", "발주 추천"].includes(
+    work,
+  );
+  const go = (a, x = null) => {
+    select(x);
+    show(a);
+  };
+  function scan(val = query) {
+    const read = parseScan(val),
+      q = read.code;
+    if (read.lot)
+      warn("LOT " + read.lot + " · " + read.expiry + " " + read.serial);
+    const hits = items.filter(
+      (i) =>
+        [i.sku, ...i.barcodes].includes(q) || i.cells.some((c) => c.lot === q),
+    );
+    if (hits.length) {
+      setSku(hits[0].id);
+      choose("상품·재고");
+      signal(true);
+      if (hits.length > 1) warn("같은 코드입니다. 소유자를 선택하세요");
+    } else {
+      choose("전체");
+      signal(!!filtered.length);
+      if (!filtered.length)
+        warn("미등록 코드입니다. 상품과 소유자를 확인하세요.");
+    }
+    input.current?.select();
+  }
+  const act = (x) =>
+    x.actions?.map((a) => (
+      <button key={a} className="soft" onClick={() => go(a, x)}>
+        {a}
+      </button>
+    ));
+  const line = (x) => (
+    <button key={x.id} className="line" onClick={() => open("상세", x.id)}>
+      <strong>{x.id}</strong>
+      <span>
+        {x.kind}　
+        {x.title ||
+          x.external ||
+          x.name ||
+          items.find((i) => i.id === x.item)?.name}
+        　{x.qty || x.expected || ""}
+      </span>
+      <em>{x.state || x.billing}</em>
+    </button>
+  );
+  const events = (arr) =>
+    arr.map((x, i) => (
+      <section className="panel" key={i}>
+        <Fields row={x} />
+      </section>
+    ));
+  const stockMoves = moves.filter((m) => m.item === p?.id),
+    sel = filtered.filter((x) => work === "전체" || x.kind === work);
+  const exportFile = async () => {
+    const r = await run("내보내기");
+    if (!r) return;
+    const Excel = await import("exceljs");
+    const book = new Excel.Workbook();
+    for (const [title, rows] of [
+      ["업무", r.docs.filter((x) => filtered.some((o) => o.id === x.id))],
+      ["재고", r.items],
+      ["수불부", r.moves],
+    ] as const) {
+      const sheet = book.addWorksheet(title);
+      const keys = Object.keys(labels).filter((k) =>
+        rows.some(
+          (x) =>
+            (k === "total" && x.amount) ||
+            (x[k] !== undefined && typeof x[k] !== "object"),
+        ),
+      );
+      sheet.addRow(keys.map((k) => labels[k]));
+      for (const row of rows)
+        sheet.addRow(
+          keys.map(
+            (k) => row[k] ?? (k === "total" ? row.amount?.total : "") ?? "",
+          ),
+        );
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()]));
+    link.download = "이즈뷰-물류다.xlsx";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+  const accountsView = (
+    <section className="panel">
+      <a className="btn" href="/admin/accounts/new">
+        계정 등록
+      </a>
+      {accounts.filter(matches).map((u) => (
+        <div key={u.id} className="line">
+          <strong>{u.name}</strong>
+          <span>
+            {u.email} · {u.disabled ? "정지" : u.active ? "활성" : "초대 대기"}{" "}
+            · {u.grants.map((g) => g.brand + " / " + g.template).join(", ")}
+          </span>
+          {!u.active && (
+            <a href={"/admin/accounts/" + u.id + "/invite"}>계정 안내</a>
+          )}
+          {u.id !== me.id && (
+            <>
+              <button
+                className="soft"
+                onClick={() =>
+                  run(u.disabled ? "해제" : "정지", {
+                    id: u.id,
+                    confirm: authPrompt(me),
+                  })
+                }
+              >
+                {u.disabled ? "해제" : "정지"}
+              </button>
+              <details>
+                <summary>권한 변경</summary>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run("권한 변경", {
+                      id: u.id,
+                      email: u.email,
+                      ...values(e),
+                      confirm: authPrompt(me),
+                    });
+                  }}
+                >
+                  <select name="template" aria-label="역할">
+                    {data.roles.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select name="brand" aria-label="범위">
+                    <option value="*">전체</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                  <label>
+                    사용 기한
+                    <input name="until" type="date" />
+                  </label>
+                  <label>
+                    권한
+                    <input name="rights" defaultValue={u.grants[0].rights} />
+                  </label>
+                  <button>기존 범위 교체</button>
+                </form>
+              </details>
+            </>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+  return (
+    <section className="work">
+      <div className="between">
+        <h1>{d ? d.kind + " · " + d.id : listData?.label || page}</h1>
+        <button className="back" onClick={() => open()}>
+          대시보드로
+        </button>
+      </div>
+      {!d && (
+        <>
+          <form
+            className="actions"
+            onSubmit={(e) => {
+              e.preventDefault();
+              scan();
+            }}
+          >
+            <input
+              ref={input}
+              aria-label="통합 검색"
+              placeholder="상품 코드, LOT, 주문, 운송장 조회"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <button className="btn">조회</button>
+            <button className="soft" type="button" onClick={() => cam(true)}>
+              카메라
+            </button>
+            <input
+              aria-label="시작일"
+              type="date"
+              onChange={(e) => {
+                since(e.target.value);
+                stats([]);
+              }}
+            />
+            <select aria-label="상태" onChange={(e) => by(e.target.value)}>
+              <option value="">전체 상태</option>
+              {Array.from(new Set<string>(docs.map((x) => x.state))).map(
+                (x) => (
+                  <option key={x}>{x}</option>
+                ),
+              )}
+            </select>
+          </form>
+          <div className="actions">
+            {tabs.map((x) => (
+              <button
+                key={x}
+                className={work === x ? "btn" : "soft"}
+                onClick={() => {
+                  choose(x);
+                  if (listData) open(x);
+                  if (x === "감사") run("감사").then((r) => r && history(r));
+                }}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+          {data.create.length > 0 && (
+            <div className="actions">
+              {me.partner && data.create.includes("입고 신청") && (
+                <a className="btn" href="/brand/inbound/new">
+                  입고 신청
+                </a>
+              )}
+              <select
+                aria-label="새 업무"
+                value=""
+                onChange={(e) => go(e.target.value)}
+              >
+                <option value="">새 업무 선택</option>
+                {data.create
+                  .filter(
+                    (x) =>
+                      !["입고 신청", "임시 저장"].includes(x) || !me.partner,
+                  )
+                  .map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+              </select>
+              {data.exportable && (
+                <button className="soft" onClick={exportFile}>
+                  엑셀 저장
+                </button>
+              )}
+              <button onClick={() => window.print()}>인쇄</button>
+            </div>
+          )}
+          {data.create.includes("주문 수집") &&
+            ["주문", "전체"].includes(work) && <Orders {...props} />}
+        </>
+      )}
+      {listData ? (
+        <section className="panel">
+          <h2>
+            {listData.label} · {listData.value}
+          </h2>
+          {me.partner && p ? (
+            <>
+              <Fields row={p} />
+              {id === "3" && (
+                <>
+                  <p>
+                    보유 {p.onHand} − 보류 {p.held} − 주문 예약 {p.reserved} −
+                    행사 {p.live} − 안전재고 {p.safety}
+                  </p>
+                  {events(holds.filter((h) => h.item === p.id))}
+                </>
+              )}
+              {stockMoves
+                .filter((x) =>
+                  id === "0"
+                    ? ["입고", "검수 취소"].includes(x.reason)
+                    : id === "1"
+                      ? x.reason === "인계"
+                      : true,
+                )
+                .map((m) => (
+                  <button
+                    key={m.id}
+                    className="line"
+                    onClick={() => open("상세", m.doc)}
+                  >
+                    {m.doc} · {m.reason} · {m.qty}개 · {m.lot} · {m.at}
+                  </button>
+                ))}
+            </>
+          ) : (
+            listData.list.map(line)
+          )}
+        </section>
+      ) : d ? (
+        <>
+          <section className="panel">
+            <h2>
+              {p?.name} · {p?.sku} / {d.owner}
+            </h2>
+            {d.pendingSku && (
+              <p className="notice">
+                미등록 상태입니다. 다시 제출할 때 등록된 옵션을 입력하세요.
+              </p>
+            )}
+            <Fields row={d} />
+            <Labels {...{ run, data, p, doc: d, warn }} />
+            <div className="actions">
+              {act(d)}
+              {d.parent && (
+                <button onClick={() => open("상세", d.parent)}>
+                  원문서 열기
+                </button>
+              )}
+              {d.kind === "주문" && (me.admin || me.template === "cs") && (
+                <button
+                  onClick={async () => {
+                    const r = await run("원문", { id: d.id });
+                    if (r) alert(r.address);
+                  }}
+                >
+                  배송지 원문
+                </button>
+              )}
+              <button onClick={() => window.print()}>인쇄</button>
+            </div>
+            {d.amount && (
+              <>
+                <h2>명세 합계 {d.amount.total.toLocaleString()}원</h2>
+                <details>
+                  <summary>작업 근거 {d.lines.length}건</summary>
+                  {events(d.lines)}
+                </details>
+              </>
+            )}
+            {data.files
+              .filter((x) => x.doc === d.id)
+              .map((x) => (
+                <button
+                  className="soft"
+                  key={x.id}
+                  onClick={async () => {
+                    const r = await run("파일", { id: x.id });
+                    if (r) pic(r.file);
+                  }}
+                >
+                  증빙 {x.box || x.id}
+                </button>
+              ))}
+            {image &&
+              (image.startsWith("data:video/") ? (
+                <video style={{ maxWidth: "100%" }} controls src={image} />
+              ) : (
+                <img alt="업무 증빙" src={image} />
+              ))}
+            {docs
+              .filter(
+                (x) =>
+                  x.parent === id ||
+                  (d.group && x.group === d.group && x.id !== id),
+              )
+              .map(line)}
+          </section>
+          <h2>상자와 운송장</h2>
+          {events(boxes.filter((b) => b.doc === id))}
+          <h2>처리 이력</h2>
+          {events([
+            ...d.history,
+            ...moves.filter((x) => x.doc === id),
+            ...holds.filter((x) => x.doc === id),
+          ])}
+        </>
+      ) : work === "계정·권한" && me.admin ? (
+        accountsView
+      ) : work === "계약" && me.admin ? (
+        events(brands)
+      ) : work === "감사" && me.admin ? (
+        events(audit)
+      ) : work === "연동" && me.admin ? (
+        <section className="panel">
+          <h2>로컬 모의 연동 · 실제 발송 꺼짐</h2>
+          <button className="btn" onClick={() => go("연동 시험")}>
+            모의 요청 만들기
+          </button>
+          <p>판매처 · 셀러브릭스 · 공급처 · 택배 · 회계 · 고객 안내</p>
+          <button
+            className="soft"
+            onClick={() =>
+              run("초대 기한", {
+                hours: prompt("초대 유효 시간", "24"),
+                confirm: authPrompt(me),
+              })
+            }
+          >
+            초대 기한 변경
+          </button>
+          {data.queue.length === 0 && <p>전송 대기 중인 작업이 없습니다.</p>}
+          {data.queue.map((x) => (
+            <div className="line" key={x.id}>
+              {x.id} · {x.status} · {x.tries}회
+              {x.status !== "모의 완료" && (
+                <button onClick={() => go("재전송", x)}>
+                  결과 대조 및 재전송
+                </button>
+              )}
+            </div>
+          ))}
+        </section>
+      ) : work === "알림" ? (
+        <section className="panel">
+          {!data.notices.length && "새 알림이 없습니다."}
+          {data.notices.map((n) => (
+            <button
+              key={n.id}
+              className="line"
+              onClick={async () => {
+                await run("읽음", { id: n.id });
+                open("상세", n.doc);
+              }}
+            >
+              {n.read ? "읽음" : "미확인"} · {n.action} · {n.doc} · {n.at}
+            </button>
+          ))}
+        </section>
+      ) : work === "내 업무" ? (
+        <section className="panel">
+          {tasks.filter(matches).map((t) => (
+            <div key={t.id} className="line">
+              <span>
+                {t.title} · {t.state}
+              </span>
+              {t.state !== "완료" && (
+                <button
+                  className="soft"
+                  onClick={() =>
+                    run(t.state === "진행 중" ? "작업 완료" : "작업 시작", {
+                      id: t.id,
+                    })
+                  }
+                >
+                  {t.state === "진행 중" ? "완료" : "시작"}
+                </button>
+              )}
+            </div>
+          ))}
+        </section>
+      ) : direct && p ? (
+        <>
+          <section className="panel">
+            <select
+              value={sku}
+              aria-label="상품과 소유자"
+              onChange={(e) => setSku(e.target.value)}
+            >
+              {items.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name} / {i.sku} · {i.owner} ·{" "}
+                  {brands.find((b) => b.id === i.brand)?.name}
+                </option>
+              ))}
+            </select>
+            <h3>재고와 판매 가능량 · 개</h3>
+            <Fields row={p} />
+            <Labels {...{ run, data, p, doc: null, warn }} />
+            <h3>보관 위치 · 선기한 순</h3>
+            <div className="actions">
+              {(work === "배치도"
+                ? data.locations.map(
+                    (l) =>
+                      p.cells.find((x) => x.location === l) || {
+                        location: l,
+                        qty: 0,
+                      },
+                  )
+                : p.cells
+              ).map((x, i) => (
+                <article key={i} className="slot">
+                  <strong>{x.location}</strong>
+                  <p>
+                    {x.lot} {x.qty}개 ·{" "}
+                    {x.hold ? "보류" : x.qty ? "보관" : "빈 칸"}
+                  </p>
+                  {x.expiry}
+                  <progress max="1000" value={x.qty} /> {x.qty / 10}%
+                </article>
+              ))}
+            </div>
+            <p>예시 위치 용량 1,000개 · {p.barcodes.join(" / ")}</p>
+          </section>
+          {work === "발주 추천" && (
+            <form
+              className="panel"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const r = await run("추천", { ...values(e), item: p.id });
+                if (r) recalc(r);
+              }}
+            >
+              <h2>발주량 계산</h2>
+              <div className="pair">
+                {[
+                  ["daily", "하루 판매", 40],
+                  ["lead", "납기", 5],
+                  ["review", "검토 주기", 3],
+                  ["scheduled", "확정 입고", 0],
+                  ["minimum", "최소 주문", 0],
+                  ["event", "방송 예정", 0],
+                ].map(([k, label, v]) => (
+                  <label key={k}>
+                    {label}
+                    <input
+                      type="number"
+                      name={String(k)}
+                      min="0"
+                      defaultValue={v}
+                    />
+                  </label>
+                ))}
+              </div>
+              <button className="btn">계산</button>
+              {recommend && (
+                <p>
+                  목표 {recommend.target}개 − 가용 {recommend.usable}개 · 추천{" "}
+                  {recommend.suggested}개 / 소진까지 {recommend.days}일{" "}
+                  {recommend.urgent && "긴급 보충"}
+                </p>
+              )}
+            </form>
+          )}
+          <h2>재고 수불부</h2>
+          {stockMoves.map((m) => (
+            <button
+              className="line"
+              key={m.id}
+              onClick={() => open("상세", m.doc)}
+            >
+              {m.reason} · {m.qty}개 · {m.from} → {m.to} · {m.doc} · {m.lot}
+            </button>
+          ))}
+          {events(holds.filter((h) => h.item === sku))}
+        </>
+      ) : ["업무 비서", "보고서", "손익 분석"].includes(work) ? (
+        <section className="panel">
+          <h2>
+            {work} · {period || "전체 기간"} 이후
+          </h2>
+          <button
+            className="soft"
+            onClick={async () => {
+              const result = await run("보고서", { start: period });
+              if (result) stats(result);
+            }}
+          >
+            기간별 실적 집계
+          </button>
+          {report.map((r, i) => (
+            <div key={i}>
+              <Fields row={r} />
+              {Object.entries(r.byChannel).map(([k, v]) => (
+                <p key={k}>
+                  {k} · {String(v)}개
+                </p>
+              ))}
+            </div>
+          ))}
+          {work === "업무 비서" && (
+            <>
+              <p>로컬 규칙 기반 · 생성 모델 미사용</p>
+              <input
+                aria-label="질문"
+                value={question}
+                placeholder="재고, 누락 문의, 상담 답변 또는 주간 보고"
+                onChange={(e) => ask(e.target.value)}
+              />
+            </>
+          )}
+          {/누락|상담/.test(question) ? (
+            <>
+              <p>
+                누락 문의{" "}
+                {filtered.filter((x) => x.title?.includes("누락")).length}건 ·
+                증감 원인은 이전 기간 및 포장 증빙 대조가 필요합니다.
+              </p>
+              <p>
+                답변 초안　주문과 상자별 포장 기록을 확인한 후 처리 일정을
+                안내드리겠습니다.
+              </p>
+              {filtered.filter((x) => x.kind === "상담").map(line)}
+            </>
+          ) : (
+            <>
+              <p>
+                주문 {filtered.filter((x) => x.kind === "주문").length}건 · 상담{" "}
+                {filtered.filter((x) => x.kind === "상담").length}건 · 반품{" "}
+                {filtered.filter((x) => x.kind === "반품").length}건
+              </p>
+              {items.map((i) => (
+                <p key={i.id}>
+                  {i.name} · {i.owner} / 현재 보유 {i.onHand}개 · 판매 가능{" "}
+                  {i.available}개 · 부족 {i.shortage}개
+                </p>
+              ))}
+              {(me.admin || me.template === "billing") && (
+                <p>
+                  작업 공헌이익{" "}
+                  {filtered
+                    .filter((x) => x.kind === "비용")
+                    .reduce((n, x) => n + x.total - x.cost, 0)
+                    .toLocaleString()}
+                  원
+                </p>
+              )}
+              {filtered.map(line)}
+            </>
+          )}
+        </section>
+      ) : (
+        <section className="panel">
+          <h2>
+            {work} · {sel.length}건
+          </h2>
+          {sel.map(line)}
+          {!sel.length && (
+            <p>
+              조건에 맞는 내역이 없습니다. 전체 내역 또는 새 업무를 선택하세요.
+            </p>
+          )}
+        </section>
+      )}
+      {camera && (
+        <Camera
+          accept={(val) => {
+            search(val);
+            scan(val);
+          }}
+          close={() => cam(false)}
+          warn={warn}
+        />
+      )}
+      {action && (
+        <Action
+          {...props}
+          name={action}
+          item={sku}
+          doc={target}
+          close={() => show("")}
+        />
+      )}
+    </section>
+  );
+}

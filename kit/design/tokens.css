@@ -1,0 +1,51 @@
+/* V4 공통 색상과 크기. public/brand를 복사한 다음 불러온다. */
+@font-face {
+  font-family: "Noto CJK KR Local";
+  src: url("/brand/fonts/NotoSansCJKkr-Regular.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto CJK KR Local";
+  src: url("/brand/fonts/NotoSansCJKkr-Bold.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+:root {
+  --font-ui: "Noto CJK KR Local","Malgun Gothic",sans-serif;
+  --primary: #1D60B5;
+  --navy: #172F53;
+  --ink: #2E4464;
+  --muted: #526580;
+  --line: #DBE6F4;
+  --input-line: #C7D7EB;
+  --background: #F5F8FD;
+  --surface: #FFFFFF;
+  --sky: #E1F2FF;
+  --how-to: #EBF6FF;
+  --warning: #91345E;
+  --warning-bg: #FFE6F0;
+  --kakao-bg: #FCE549;
+  --kakao-fg: #392C21;
+  --nav-active: #CFE9FF;
+  --nav-active-dot: #256AB9;
+  --nav-dot: #87B6E2;
+  --nav-copy: #3D5675;
+  --nav-divider: #CADFF5;
+  --nav-home: #FFFFFF;
+  --nav-logout: #FFE6F0;
+  --nav-logout-copy: #993765;
+  --brand-pink: #F399BE;
+  --sidebar-bg: #E7F4FF;
+  --pink: #FFE6F0;
+  --pink-ink: #91345E;
+  --logo-blue: #145BB7;
+  --error: #A62646;
+  --success: #146849;
+  --sidebar-w: clamp(234px,19.49vw,300px);
+  --topbar-h: clamp(78px,6.88vw,102px);
+  --gutter: clamp(24px,3.06vw,50px);
+  --card-radius: 14px;
+  --control-radius: 11px;
+  --field-radius: 8px;
+}
