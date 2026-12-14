@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Avatar, values } from "./Client";
 import { ask, confirmBox } from "./Dialog";
+import { share as publicCard } from "./share";
 export const imageFile = (f: File, video = false) =>
   new Promise<string>((ok, no) => {
     if (
@@ -269,7 +270,21 @@ export function Invite({ data, run, path, warn }) {
         <div className="modal">
           <section className="panel">
             <h2>카카오톡 시연 미리보기</h2>
-            <pre>{msg}</pre>
+            <a className="shareCard" href="/" target="_blank" rel="noreferrer">
+              <img
+                src={publicCard.image}
+                width={publicCard.width}
+                height={publicCard.height}
+                alt={publicCard.alt}
+              />
+              <strong>{publicCard.title}</strong>
+              <span>{publicCard.description}</span>
+            </a>
+            <details>
+              <summary>수신자용 안내문 보기</summary>
+              <pre>{msg}</pre>
+            </details>
+            <p>시연 화면입니다. 실제 발송은 하지 않습니다.</p>
             <button
               className="soft"
               onClick={() => {

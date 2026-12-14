@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { get } from "node:http";
 import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { PNG } from "pngjs";
@@ -46,7 +47,10 @@ async function shot(n) {
     await Promise.all(Array.from(document.images).map((i) => i.decode()));
   });
   await page.waitForTimeout(240);
-  const buf = await page.screenshot({ animations: "disabled" });
+  const buf = await page.screenshot({
+    animations: "disabled",
+    caret: "initial",
+  });
   const { width: w, height: h } = PNG.sync.read(buf);
   assert.equal(w, r.referenceWidth);
   assert.equal(h, r.referenceHeight);
@@ -96,15 +100,147 @@ async function width(w, h = 740) {
   ]);
   assert.ok(size[0] <= size[1] + 1, JSON.stringify(size));
 }
+// 터널을 실제로 열지 않고 로컬 서버에 공유 봇의 요청을 재현한다.
+async function checkSharing(host, origin) {
+  const html = await new Promise((resolve, reject) => {
+    get(
+      base + "/?share=41",
+      {
+        headers: { Host: host, "User-Agent": "KakaoTalk-Scrap/1.0" },
+      },
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => {
+          body += chunk;
+        });
+        response.on("end", () => resolve(body));
+        response.on("error", reject);
+      },
+    ).on("error", reject);
+  });
+  const head = html.split("</head>")[0];
+  for (const key of ["og:image", "twitter:image"]) {
+    assert.ok(
+      head.includes('"' + key + '" content="' + origin + '/brand/share.png"'),
+      key + " " + host,
+    );
+  }
+  if (origin.startsWith("https:")) {
+    assert.ok(
+      head.includes(
+        '"og:image:secure_url" content="' + origin + '/brand/share.png"',
+      ),
+    );
+  }
+}
+async function checkHome(label) {
+  assert.equal(await page.locator("#intro > :not(h1)").count(), 0);
+  assert.equal(
+    (await page.locator("#intro h1").innerText()).replace(/\s+/g, " "),
+    "입고부터 CS까지, 브랜드 물류를 한눈에",
+  );
+  assert.equal(
+    await page.locator('#jobs a svg[aria-hidden="true"]').count(),
+    4,
+  );
+  assert.deepEqual(await page.locator("#jobs a").allTextContents(), [
+    "입고 신청",
+    "재고 확인",
+    "출고 추적",
+    "CS 확인",
+  ]);
+  assert.equal(await page.locator(".home header .btn").innerText(), label);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  for (const [width, height] of [
+    [320, 480],
+    [360, 640],
+    [390, 844],
+    [568, 320],
+    [844, 390],
+    [768, 1024],
+    [1024, 768],
+    [1280, 580],
+    [1366, 650],
+    [1440, 889],
+    [1920, 1080],
+    [2560, 1080],
+    [3440, 1440],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const visible = await page.evaluate(() => {
+      const root = document.documentElement;
+      return (
+        root.scrollWidth <= innerWidth &&
+        root.scrollHeight <= innerHeight &&
+        [
+          ...document.querySelectorAll(
+            ".home section > *, .home header > *, #intro > *, .home footer > *, .home nav > *",
+          ),
+        ].every((el) => {
+          const rect = el.getBoundingClientRect();
+          const parent = el.parentElement.getBoundingClientRect();
+          return (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.top >= parent.top - 1 &&
+            rect.bottom <= parent.bottom + 1 &&
+            rect.left >= 0 &&
+            rect.right <= innerWidth + 1
+          );
+        })
+      );
+    });
+    assert.ok(visible, label + " 메인 화면 " + width + "×" + height);
+  }
+}
 const users = templates();
 try {
   await goto("/", "h1");
-  assert.equal(await page.locator('a[href="/login"]').count(), 3);
+  assert.equal(await page.locator('a[href="/login"]').count(), 1);
+  assert.equal(
+    await page.locator("#how, #intro a, .publicFoot .btn").count(),
+    0,
+  );
+  assert.equal(await page.locator("#jobs + .publicFoot").count(), 1);
+  for (const slug of ["company", "terms", "privacy"]) {
+    assert.equal(
+      await page
+        .locator('footer a[href="https://izbeau.com/' + slug + '"]')
+        .count(),
+      1,
+    );
+  }
   assert.equal(
     await page.locator('meta[property="og:image"]').getAttribute("content"),
     base + "/brand/share.png",
   );
   await shot(1);
+  await checkHome("로그인");
+  await checkSharing(
+    "preview-test.trycloudflare.com",
+    "https://preview-test.trycloudflare.com",
+  );
+  await checkSharing("preview-test.trycloudflare.com.invalid", base);
+  const card = await ctx.request.get("/brand/share.png");
+  assert.equal(card.status(), 200);
+  assert.equal(card.headers()["content-type"], "image/png");
+  const { width: imageWidth, height: imageHeight } = PNG.sync.read(
+    await card.body(),
+  );
+  assert.equal(imageWidth, imageHeight * 2);
+  for (const [key, value] of [
+    ["width", imageWidth],
+    ["height", imageHeight],
+    ["type", "image/png"],
+  ]) {
+    assert.equal(
+      await page
+        .locator('meta[property="og:image:' + key + '"]')
+        .getAttribute("content"),
+      String(value),
+    );
+  }
   for (const size of [16, 32, 48]) {
     const icon = page.locator(
       'link[rel="icon"][sizes="' + size + "x" + size + '"]',
@@ -137,11 +273,38 @@ try {
   ])
     assert.equal((await ctx.request.get(url)).status(), 200);
   await width(390);
-  await page.locator("#intro a").click();
+  for (const path of ["/service", "/guide", "/brand-work"]) {
+    const link = page.locator('header nav a[href="' + path + '"]');
+    const name = await link.innerText();
+    await link.click();
+    await page.waitForURL(base + path);
+    await page.locator(".guideHero").waitFor();
+    assert.equal(
+      await page.locator('header a[aria-current="page"]').innerText(),
+      name,
+    );
+    assert.equal(await page.title(), name + " | 이즈뷰 물류다");
+    for (const w of [320, 390, 768, 1440, 2560]) await width(w);
+    if (path === "/guide") await page.locator(".prep input").first().check();
+    await page.locator(".faq summary").first().click();
+    await page.locator(".faq details[open] p").waitFor();
+    await page.locator(".guideNext a").first().click();
+    await page.locator(".home").waitFor();
+  }
+  await width(390);
+  for (const id of ["inbound", "stock", "shipping", "support"]) {
+    await page.locator('#jobs a[href="/brand-work#' + id + '"]').click();
+    await page.waitForURL(base + "/brand-work#" + id);
+    await page.locator("#" + id + ":target").waitFor();
+    await page.locator(".publicHeader .logo").click();
+    await page.locator(".home").waitFor();
+  }
+  await page.locator(".home header .btn").click();
   await page.locator(".demo").waitFor();
   await width(390);
   assert.equal(await page.locator(".demo button").count(), 9);
   await width(1440, 889);
+  await page.locator(".demo button:enabled").first().waitFor();
   await shot(2);
   for (const r of users) {
     await login(r);
@@ -152,6 +315,42 @@ try {
       (await post("조회")).kpis.map((x) => x.value),
     );
     await shot(r.screen);
+    if (r === users[0]) {
+      await goto("/", ".home");
+      await checkHome("대시보드");
+      assert.equal(
+        await page.locator('a[href="' + r.landing + '"]').count(),
+        1,
+      );
+      await page.locator('header a[href="/guide"]').click();
+      await page.locator(".guideHero").waitFor();
+      assert.equal(
+        await page.locator(".publicHeader .btn").getAttribute("href"),
+        r.landing,
+      );
+      await page.locator(".publicHeader .logo").click();
+      await page.locator(".home header .btn").click();
+      await page.locator(".kpis").waitFor();
+    }
+    for (const [w, h] of [
+      [360, 640],
+      [390, 844],
+      [1280, 580],
+      [2560, 1080],
+    ]) {
+      await page.setViewportSize({ width: w, height: h });
+      assert.ok(
+        await page
+          .locator(".desk")
+          .evaluate(
+            (el) =>
+              el.scrollHeight <= el.clientHeight &&
+              el.scrollWidth <= el.clientWidth &&
+              document.documentElement.scrollHeight <= innerHeight,
+          ),
+        r.id + " 대시보드 " + w + "×" + h,
+      );
+    }
     await page.reload();
     await page.locator(".kpis").waitFor();
     for (const w of [1280, 1920, 768, 390]) await width(w, 580);
@@ -196,6 +395,16 @@ try {
   );
   await page.locator(".toast button").last().click();
   await page.locator(".kakao").click();
+  const preview = page.locator(".shareCard");
+  assert.equal(await preview.getAttribute("href"), "/");
+  assert.ok(!(await preview.innerText()).includes(email));
+  await preview.locator("img").evaluate(async (img) => {
+    await img.decode();
+  });
+  assert.equal(
+    await preview.locator("img").getAttribute("src"),
+    "/brand/share.png",
+  );
   await page.getByText("공유 취소", { exact: true }).click();
   await page.waitForTimeout(300);
   await login(users[6]);

@@ -4,13 +4,7 @@ import avatars from "../public/brand/avatars/index.json";
 import Work from "./Work";
 import { Register, Invite, Inbound, Profile } from "./Forms";
 import { DialogHost } from "./Dialog";
-export function Logo() {
-  return (
-    <a href="/" className="logo">
-      <img src="/brand/identity/logo.svg" alt="이즈뷰 물류다" />
-    </a>
-  );
-}
+import { Home, Logo } from "./PublicSite";
 export function Avatar({ id, photo = "", size = 61 }) {
   const a = avatars[id - 1];
   return (
@@ -28,68 +22,6 @@ export function Avatar({ id, photo = "", size = 61 }) {
         }
       />
     </span>
-  );
-}
-function Home({ landing }) {
-  const label = landing ? "대시보드로" : "로그인",
-    link = landing || "/login";
-  return (
-    <main className="home">
-      <header>
-        <Logo />
-        <nav>
-          <a href="#intro">서비스 소개</a>
-          <a href="#how">이용 방법</a>
-          <a href="#jobs">브랜드 업무</a>
-          <a href={link} className="btn">
-            {label}
-          </a>
-        </nav>
-      </header>
-      <section id="intro">
-        <b>브랜드를 위한 통합 물류관리</b>
-        <h1>
-          입고부터 CS까지,
-          <br />
-          브랜드 물류를 한눈에
-        </h1>
-        <p>
-          입고를 신청하고 재고와 배송 현황을 살펴보세요.
-          <br />
-          고객 문의가 어떻게 처리됐는지도 바로 알 수 있어요.
-        </p>
-        <a href={link} className="btn">
-          {landing ? label : "로그인하기"}　&gt;
-        </a>
-      </section>
-      <section id="jobs">
-        {["입고 신청", "재고 확인", "출고 추적", "CS 확인"].map((x, i) => (
-          <div key={x}>
-            <strong>
-              <span>0{i + 1}</span>
-              {x}
-            </strong>
-            {
-              [
-                "상품과 입고 희망일을 등록합니다.",
-                "주문 가능한 수량을 확인합니다.",
-                "상자별 배송 내역을 조회합니다.",
-                "문의 처리 과정과 결과를 봅니다.",
-              ][i]
-            }
-          </div>
-        ))}
-      </section>
-      <section id="how">
-        <div>
-          <b>이용 방법</b>최고관리자에게 계정을 받은 뒤 비밀번호를 설정하고
-          로그인하세요.
-        </div>
-        <a href={link} className="btn">
-          {label}
-        </a>
-      </section>
-    </main>
   );
 }
 function Password({
@@ -387,7 +319,6 @@ export default function Client({ path, landing, demo }) {
             encodeURIComponent(id)
           : ""),
     );
-    window.scrollTo(0, 0);
   };
   const privatePage = !["/", "/login", "/activate"].includes(path);
   async function load() {
@@ -482,6 +413,9 @@ export default function Client({ path, landing, demo }) {
   }, []);
   const [page, id] = view,
     me = data?.me;
+  useEffect(() => {
+    document.querySelector(".desk")?.scrollTo(0, 0);
+  }, [page, id]);
   const selected = path.startsWith("/admin/accounts")
     ? 1
     : path === "/brand/inbound/new"

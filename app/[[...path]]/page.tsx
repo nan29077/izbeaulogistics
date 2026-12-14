@@ -4,6 +4,8 @@ import { local, transaction } from "../../lib/db.mjs";
 import { identity } from "../../lib/auth.mjs";
 import { templates } from "../../lib/seed.mjs";
 import Client from "../Client";
+import Guides from "../Guides";
+import { navigation } from "../PublicSite";
 export const dynamic = "force-dynamic";
 const names = {
   "/login": "로그인",
@@ -19,7 +21,9 @@ export async function generateMetadata({ params }) {
     ? {}
     : {
         title:
-          names[path] || (path.endsWith("/invite") ? "계정 안내" : "업무 공간"),
+          navigation.find((item) => item.path === path)?.label ||
+          names[path] ||
+          (path.endsWith("/invite") ? "계정 안내" : "업무 공간"),
       };
 }
 export default async function Page({ params }) {
@@ -28,6 +32,8 @@ export default async function Page({ params }) {
   const me =
     local() && key ? await transaction((s) => identity(s, key), false) : null;
   const landing = me?.landing || "";
+  if (navigation.some((item) => item.path === path))
+    return <Guides path={path} landing={landing} />;
   if (!["/", "/login", "/activate"].includes(path)) {
     if (
       !names[path] &&

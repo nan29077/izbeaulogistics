@@ -82,7 +82,7 @@ h2 {
 .soft,
 .back,
 .pink,
-footer > * {
+aside footer > * {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -120,11 +120,8 @@ a.back {
   color: var(--pink-ink);
 }
 .between,
-.home header,
-.home nav,
 .shell header,
 .shell header a,
-#how,
 .actions {
   display: flex;
   align-items: center;
@@ -133,92 +130,6 @@ a.back {
 .home,
 .login {
   background: white;
-}
-.home header {
-  height: 94px;
-  padding: 0 2.93% 0 3.47%;
-}
-.home nav {
-  gap: clamp(30px, 5.45vw, 110px);
-  font-size: 21px;
-}
-.home nav a:not(.btn) {
-  color: var(--muted);
-}
-.home header .btn {
-  min-height: 52px;
-  width: 149px;
-  margin-left: 14px;
-}
-#intro {
-  height: 47.64vw;
-  background: url("/brand/hero.png") center/cover no-repeat;
-  padding: 7.7vw 4.17vw;
-  font-size: 1.6vw;
-}
-#intro h1 {
-  font-size: 3.79vw;
-  line-height: 1.325;
-  letter-spacing: -0.065vw;
-  margin: 1.93vw 0 1.55vw;
-}
-#intro p {
-  color: var(--ink);
-  font-size: 1.53vw;
-  line-height: 1.75;
-}
-#intro .btn {
-  margin-top: 3.42vw;
-  width: 14.94vw;
-  height: 4.58vw;
-  min-height: 0;
-  font-size: 1.61vw;
-  padding: 0;
-}
-#jobs {
-  height: 156px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 29px 1.8% 10px 3.47%;
-  color: var(--muted);
-  font-size: clamp(15px, 1.33vw, 23px);
-}
-#jobs strong {
-  display: flex;
-  align-items: center;
-  gap: 17px;
-  font-size: 23px;
-  color: var(--navy);
-  margin-bottom: 8px;
-}
-#jobs span {
-  display: grid;
-  place-items: center;
-  width: 55px;
-  height: 53px;
-  border-radius: 14px;
-  background: var(--sky);
-  color: var(--primary);
-  font-size: 20px;
-}
-#jobs div:nth-child(even) span {
-  background: var(--pink);
-  color: var(--warning);
-}
-#how {
-  background: var(--how-to);
-  min-height: 118px;
-  padding: 12px 3.68% 14px 3.47%;
-  color: var(--ink);
-}
-#how b {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 22px;
-}
-#how .btn {
-  width: 215px;
-  min-height: 60px;
 }
 .login {
   display: grid;
@@ -229,18 +140,33 @@ a.back {
   background: url("/brand/login.png") center/cover;
 }
 .login section {
-  padding: 35px 10.64% 48px 10.4%;
-  align-self: center;
+  width: min(82%, 590px);
+  margin: auto;
+  padding-block: 2.6dvh;
+  font-size: clamp(15px, min(1.25vw, 2.25dvh), 20px);
+  --spacing: min(2.1dvh, 24px);
 }
 .login h1 {
-  font-size: 44px;
-  margin: 11px 0 0;
+  font-size: clamp(28px, 4.5dvh, 42px);
+  margin: var(--spacing) 0 2px;
 }
 .login form {
-  margin-top: 22px;
+  margin-top: var(--spacing);
 }
 .login .logo {
-  transform: translateY(-8px);
+  width: clamp(138px, 21dvh, 205px);
+}
+.login :is(label, p, .links, .btn, .demo button, .demo b) {
+  font-size: 1em;
+}
+.login input:not([type="checkbox"]),
+.login form .btn {
+  height: clamp(40px, 6dvh, 61px);
+  min-height: 0;
+  font-size: max(16px, 1em);
+}
+.login .links {
+  margin: 1dvh 0 var(--spacing);
 }
 label {
   display: block;
@@ -275,7 +201,7 @@ input[hidden] {
   display: none !important;
 }
 .login form > label + label {
-  margin-top: 17px;
+  margin-top: var(--spacing);
 }
 .inside {
   display: block;
@@ -306,28 +232,44 @@ input[hidden] {
   font-size: 24px;
 }
 .demo {
-  margin-top: 32px;
-  padding-top: 16px;
-  border-top: 2px solid var(--line);
+  margin-top: var(--spacing);
+  padding-top: var(--spacing);
+  border-top: 1px solid var(--line);
 }
 .demo strong {
-  font-size: 23px;
-}
-.demo b {
-  font-size: 19px;
+  font-size: 1.1em;
 }
 .demo > div:last-child {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 11px 14px;
-  margin-top: 22px;
+  gap: min(1.15dvh, 12px);
+  margin-top: 1.5dvh;
 }
 .demo button {
-  min-height: 51px;
-  padding: 0;
+  min-height: clamp(34px, 5.35dvh, 55px);
+  padding: 0 3px;
 }
 .shell {
+  --sidebar-w: clamp(198px, 16.5vw, 264px);
+  --topbar-h: clamp(58px, 8.7dvh, 82px);
+  --space: clamp(14px, 2.75dvh, 36px);
+  --gutter: max(2.85vw, (100% - 1500px) / 2);
+  --body-size: clamp(15px, 1.18vw, 18px);
+  --control: clamp(38px, 5.5dvh, 52px);
+  font-size: var(--body-size);
   padding-left: var(--sidebar-w);
+}
+@media screen {
+  .shell {
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
 }
 aside {
   position: fixed;
@@ -335,16 +277,16 @@ aside {
   width: var(--sidebar-w);
   height: 100dvh;
   background: var(--sidebar-bg);
-  padding: 25px 19px 36px;
+  padding: var(--space) 14px;
   display: flex;
   flex-direction: column;
   z-index: 4;
   color: var(--nav-copy);
 }
 aside .logo {
-  margin: 0 0 29px 14px;
-  width: 198px;
-  max-width: 90%;
+  margin: 0 0 var(--space) 12px;
+  width: clamp(100px, 7.5vw, 118px);
+  max-width: 88%;
 }
 aside nav {
   flex: 1;
@@ -358,13 +300,17 @@ aside nav button,
   align-items: center;
   width: 100%;
   text-align: left;
-  height: 51px;
-  padding-left: 20px;
-  border-radius: 10px;
-  gap: 17px;
-  margin-bottom: 8px;
+  min-height: clamp(35px, 5dvh, 48px);
+  padding: 4px 8px 4px 15px;
+  border-radius: 9px;
+  gap: 12px;
+  margin-bottom: clamp(2px, 0.5dvh, 7px);
   font-weight: 400;
-  font-size: 21px;
+  font-size: 1em;
+}
+aside nav button:hover:not(.active),
+a.settings:hover {
+  background: #ffffff91;
 }
 aside nav button:before {
   content: "";
@@ -383,40 +329,39 @@ aside .active:before {
 }
 a.settings {
   font-weight: 700;
-  font-size: 20px;
   color: var(--nav-copy);
-  padding-left: 25px;
-  margin: 8px 0 24px;
+  margin-block: 5px 1.2dvh;
 }
-footer {
-  padding-top: 23px;
-  margin: 0 9px;
-  border-top: 2px solid var(--nav-divider);
+aside footer {
+  padding-top: 1.6dvh;
+  margin: 0 4px;
+  border-top: 1px solid var(--nav-divider);
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
-footer a {
+aside footer > * {
+  min-height: var(--control);
+}
+aside footer a {
   background: white;
-  height: 55px;
 }
-footer button {
+aside footer button {
   background: var(--pink);
   color: var(--nav-logout-copy);
-  height: 58px;
 }
 .shell header {
-  height: var(--topbar-h);
+  min-height: var(--topbar-h);
   background: white;
-  border-bottom: 2px solid var(--line);
-  padding: 0 31px 0 var(--gutter);
+  border-bottom: 1px solid var(--line);
+  padding: 6px var(--gutter);
   position: sticky;
   top: 0;
   z-index: 2;
   justify-content: flex-start;
-  gap: 32px;
+  gap: 16px;
 }
 .shell header strong {
-  font-size: 24px;
+  font-size: 1.1em;
   color: var(--navy);
 }
 .shell header > span {
@@ -424,21 +369,24 @@ footer button {
 }
 .shell header a {
   margin-left: auto;
-  gap: 14px;
+  gap: 10px;
 }
-.shell header a strong {
-  font-size: 23px;
+.shell header .avatar {
+  width: clamp(38px, 5.6dvh, 54px) !important;
+  height: clamp(38px, 5.6dvh, 54px) !important;
 }
 .shell header b {
-  min-width: 160px;
-  padding: 10px;
-  border-radius: 11px;
-  font-size: 19px;
+  padding: 0.42em 1em;
+  border-radius: 8px;
+  font-size: 0.92em;
   text-align: center;
-  margin-left: 7px;
 }
 .shell header select {
   width: auto;
+  max-width: 29%;
+  margin: 0;
+  height: var(--control);
+  font-size: 0.95em;
 }
 .avatar {
   display: inline-grid;
@@ -463,90 +411,122 @@ footer button {
   display: none;
 }
 .desk {
-  padding: 32px 2.93vw 54px var(--gutter);
+  padding: var(--space) var(--gutter);
+}
+.desk h1 {
+  font-size: clamp(26px, min(2.4vw, 4.25dvh), 38px);
+  letter-spacing: -0.035em;
+}
+.desk h2 {
+  font-size: clamp(20px, 1.6vw, 26px);
+  letter-spacing: -0.025em;
+}
+.desk small {
+  font-size: 0.92em;
+}
+.desk p {
+  font-size: 1em;
 }
 .desk h1 + p,
 .invite > p {
-  margin-top: 9px;
+  margin-top: 0.4em;
 }
-.dashHeading {
-  min-height: 105px;
+.desk .between {
+  gap: 10px;
 }
 .dashHeading .btn {
-  align-self: flex-start;
-  width: 209px;
-  min-height: 63px;
-  margin-top: 12px;
-  font-size: 22px;
+  padding-inline: 1.65em;
+  white-space: nowrap;
+  min-height: var(--control);
+  font-size: 1em;
 }
-.dashHeading small {
-  margin-top: 11px;
+.dashHeading small,
+.rowHeading small {
+  flex-shrink: 0;
 }
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 36px;
+  gap: clamp(10px, 1.2vw, 22px);
+  margin-top: var(--space);
+}
+.kpis button,
+.desk .panel {
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px #172f5304;
 }
 .kpis button {
-  border-radius: 14px;
+  border-radius: var(--card-radius);
   background: white;
-  height: 146px;
+  min-height: clamp(90px, 15.5dvh, 158px);
   text-align: left;
-  padding: 15px 24px 28px;
+  padding: 10px clamp(14px, 1.6vw, 28px);
   color: var(--muted);
   font-weight: 400;
-  font-size: 21px;
+}
+.kpis button:last-child {
+  border-color: #f8d7e7;
 }
 .kpis strong {
   display: block;
-  font-size: 37px;
+  font-size: clamp(24px, min(2.45vw, 4.6dvh), 42px);
   color: var(--navy);
-  margin-top: 6px;
+  margin-top: 0.15em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
 }
 .kpis button:last-child strong {
   color: inherit;
 }
 .rowHeading {
-  height: 110px;
-  padding: 39px 0 16px;
+  padding: calc(1.3 * var(--space)) 0 calc(0.6 * var(--space));
 }
 .panel {
   background: white;
-  border-radius: 14px;
-  padding: 28px;
+  border-radius: var(--card-radius);
+  padding: var(--space);
 }
 .rows {
-  padding: 0 28px;
+  padding: 0 clamp(15px, 1.7vw, 30px);
 }
 .rows button {
   width: 100%;
   display: grid;
-  grid-template-columns: 17.2% 43.3% 18.5% 21%;
-  min-height: 102px;
+  grid-template-columns: 18% 43% 18% 21%;
+  min-height: clamp(58px, 10.4dvh, 108px);
+  padding-block: 9px;
   align-items: center;
   text-align: left;
-  font-size: 20px;
 }
 .rows button + button {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 .rows button span {
   font-weight: 400;
   white-space: pre-wrap;
   color: var(--ink);
+  padding-right: 8px;
 }
 .rows button span:last-child {
   text-align: right;
   color: var(--muted);
-  font-size: 19px;
-  padding-right: 9px;
+  font-size: 0.94em;
+  padding-right: 0;
 }
 .rows b {
   text-align: center;
-  border-radius: 11px;
-  padding: 9px 4px;
-  font-size: 19px;
+  border-radius: 8px;
+  padding: 0.44em 5px;
+  font-size: 0.94em;
+}
+.kpis button:hover {
+  border-color: var(--primary);
+  filter: none;
+}
+.rows button:hover,
+.work button.line:hover {
+  background: var(--background);
+  filter: none;
 }
 .entry,
 .invite,
@@ -554,50 +534,45 @@ footer button {
   padding-top: 0;
 }
 .entry .panel {
-  margin: 26px 0 40px;
-  padding: 26px 36px 29px;
+  margin: var(--space) 0;
 }
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 27px 23px;
+  gap: min(2dvh, 22px) 22px;
 }
-.entry .pair {
-  row-gap: 30px;
+.entry :is(label, input:not([type="checkbox"]), select, .btn, .back, .soft) {
+  font-size: 1em;
 }
-.entry summary {
-  margin-top: 28px;
+.entry :is(input:not([type="checkbox"]), select, .btn, .back, .soft) {
+  min-height: var(--control);
+  height: auto;
+  padding: 6px 14px;
 }
-.entry select {
-  appearance: none;
-}
-.entry .btn {
-  min-width: 283px;
-  font-size: 21px;
+.entry :is(.btn, .back) {
+  min-width: min(18vw, 220px);
 }
 summary {
   cursor: pointer;
   font-weight: 700;
   color: var(--primary);
-  margin-top: 24px;
-  list-style: none;
+  margin-top: var(--space);
 }
 details[open] summary {
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 .invite .panel {
-  padding: 29px 39px 48px;
-  margin: 35px 0;
+  margin: var(--space) 0;
 }
 .invite h3 {
-  font-size: 26px;
+  font-size: 1.25em;
 }
 .invite dl {
   display: grid;
   grid-template-columns: 22% 1fr;
-  font-size: 22px;
-  gap: 20px 16px;
-  margin: 27px 0 35px;
+  font-size: 1.05em;
+  gap: min(2dvh, 18px) 16px;
+  margin: var(--space) 0;
 }
 .invite dt {
   font-weight: 700;
@@ -607,15 +582,36 @@ details[open] summary {
   font-weight: 400;
 }
 .invite .pair {
-  gap: 28px;
-  margin-bottom: 35px;
+  margin-bottom: var(--space);
 }
-.invite .btn {
-  height: 69px;
+.invite :is(.btn, .pink, .soft) {
+  min-height: var(--control);
+  font-size: 1em;
 }
-.invite .pink {
-  min-width: 165px;
-  min-height: 48px;
+.shareCard {
+  display: grid;
+  max-width: 420px;
+  margin: 16px 0;
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+}
+.shareCard img {
+  width: 100%;
+  height: auto;
+}
+.shareCard strong {
+  padding: 12px 16px 4px;
+  color: var(--navy);
+}
+.shareCard span {
+  padding: 0 16px 16px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.invite .modal p {
+  margin-block: 12px;
 }
 .kakao {
   background: var(--kakao-bg);
@@ -627,52 +623,44 @@ details[open] summary {
 .profiles {
   display: grid;
   grid-template-columns: 35.6% 1fr;
-  gap: 28px;
-  margin-top: 21px;
+  gap: var(--space);
+  margin-top: var(--space);
 }
 .profiles > section:first-child {
   text-align: center;
-  padding: 33px 44px;
+}
+.profiles > section > .avatar {
+  width: min(17dvh, 160px) !important;
+  height: min(17dvh, 160px) !important;
 }
 .profiles h2 {
-  margin-top: 18px;
+  margin-top: 1dvh;
 }
 .profiles p {
-  font-size: 20px;
-  margin: 4px 0 36px;
+  margin: 4px 0 var(--space);
 }
 .profiles > section:first-child button {
   width: 100%;
-  min-height: 56px;
-  font-size: 20px;
-  color: var(--muted);
-  margin-bottom: 11px;
-}
-.profiles > section:first-child .soft {
-  color: var(--primary);
+  min-height: var(--control);
+  font-size: 1em;
+  margin-bottom: 1dvh;
 }
 .profiles > section:first-child .btn {
-  color: white;
-  margin: 15px 0 0;
-}
-.profiles > section + section {
-  padding: 24px 36px 34px;
+  margin: 1dvh 0 0;
 }
 .profiles strong {
-  font-size: 22px;
+  font-size: 1.1em;
 }
 .choices {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 20px 6px;
-  margin-top: 22px;
-  margin-left: 8px;
-  margin-right: -5px;
+  gap: min(2dvh, 24px) 6px;
+  margin-top: var(--space);
 }
 .choices button {
   border-radius: 50%;
-  width: min(5.35vw, 77px);
-  height: min(5.35vw, 77px);
+  width: min(5.35vw, 9.4dvh, 83px);
+  aspect-ratio: 1;
   justify-self: center;
 }
 .choices .avatar {
@@ -759,28 +747,67 @@ details[open] summary {
   min-width: 140px !important;
 }
 .work {
-  font-size: 17px;
-}
-.work h1 {
-  font-size: 34px;
-}
-.work h2 {
-  font-size: 25px;
+  font-size: min(var(--body-size), 17px);
 }
 .work h3 {
-  margin: 14px 0;
+  margin: 12px 0;
 }
 .work .panel {
-  margin: 15px 0;
-  padding: 22px;
+  margin: 14px 0;
+  padding: clamp(14px, 2.2dvh, 24px);
 }
-.work :is(input, select, label, p, .btn, .soft, .back) {
-  font-size: 17px;
+.work
+  :is(
+    input:not([type="checkbox"]),
+    select,
+    label,
+    p,
+    .btn,
+    .soft,
+    .back,
+    .pink
+  ) {
+  font-size: 1em;
 }
-.work :is(input, select, .btn, .soft, .back) {
-  min-height: 45px;
+.work :is(input:not([type="checkbox"]), select, .btn, .soft, .back, .pink) {
+  min-height: clamp(36px, 4.9dvh, 46px);
   height: auto;
-  padding: 9px 15px;
+  padding: 6px 13px;
+}
+.work .actions {
+  gap: 8px;
+  margin: 12px 0;
+}
+.work .actions > :is(input:not([type="checkbox"]), select) {
+  margin-top: 0;
+}
+.work .actions > button,
+.work .actions > a {
+  border-radius: 8px;
+}
+.work > .between {
+  flex-wrap: wrap;
+}
+.work > form.actions + .actions {
+  padding-block: 8px;
+  border-block: 1px solid var(--line);
+  gap: 4px;
+}
+.work > form.actions + .actions button {
+  font-size: 0.94em;
+  padding: 5px 10px;
+  min-height: 35px;
+}
+.work > form.actions + .actions button.soft {
+  background: transparent;
+  color: var(--nav-copy);
+}
+.work > form.actions + .actions button.soft:hover {
+  background: var(--nav-active);
+}
+.work > .actions select[aria-label="새 업무"] {
+  max-width: 345px;
+  margin-right: auto;
 }
 .work .pair {
   gap: 16px;
@@ -796,7 +823,7 @@ details[open] summary {
   gap: 12px;
   width: 100%;
   text-align: left;
-  padding: 17px 0;
+  padding: clamp(9px, 1.55dvh, 16px) 0;
   border-bottom: 1px solid var(--line);
 }
 .line span {
@@ -853,37 +880,7 @@ details[open] summary {
   flex-wrap: wrap;
   gap: 12px;
 }
-@media (max-height: 760px) {
-  aside {
-    padding: 15px 13px;
-  }
-  aside .logo {
-    margin-bottom: 16px;
-  }
-  aside nav button {
-    margin-bottom: 2px;
-    height: 45px;
-  }
-  a.settings {
-    margin: 3px 0;
-  }
-  footer {
-    padding-top: 8px;
-    gap: 6px;
-  }
-  footer > * {
-    min-height: 40px;
-    height: 45px !important;
-  }
-}
 @media (max-width: 1160px) {
-  .rows button {
-    font-size: 17px;
-  }
-  .rows b,
-  .rows button span:last-child {
-    font-size: 16px;
-  }
   .profiles > section:first-child,
   .profiles > section + section {
     padding: 24px 18px;
@@ -891,59 +888,17 @@ details[open] summary {
   .profiles {
     gap: 16px;
   }
-  .choices {
-    grid-template-columns: repeat(5, 1fr);
-  }
   .login section {
-    padding: 30px 6%;
-  }
-  .demo button {
-    font-size: 17px;
-  }
-  .kpis button {
-    padding: 14px;
-  }
-  .shell header {
-    gap: 15px;
-  }
-  .shell header b {
-    min-width: 0;
-  }
-  .home nav {
-    gap: 30px;
-  }
-  .desk h1 {
-    font-size: 34px;
-  }
-  .desk p {
-    font-size: 18px;
-  }
-  .desk .between {
-    gap: 10px;
-  }
-  .entry .panel {
-    padding: 25px;
-  }
-  .dashHeading .btn {
-    min-width: 170px;
-  }
-  .invite .pair {
-    gap: 14px;
-  }
-  .invite .btn {
-    font-size: 18px;
-  }
-  .login h1 {
-    font-size: 36px;
+    width: 88%;
   }
 }
 @media (max-width: 930px) {
   .shell {
-    padding: 0 0 80px;
+    padding: 0 0 calc(54px + max(10px, env(safe-area-inset-bottom)));
   }
   .shell header {
     padding: 0 18px;
-    height: 74px;
+    min-height: 60px;
     gap: 10px;
   }
   .shell header > span {
@@ -986,7 +941,7 @@ details[open] summary {
     left: 0;
     pointer-events: auto;
   }
-  footer {
+  aside footer {
     pointer-events: auto;
     position: fixed;
     inset: auto 0 0;
@@ -997,34 +952,21 @@ details[open] summary {
     background: var(--sidebar-bg);
     margin: 0;
   }
-  footer > * {
+  aside footer > * {
     font-size: 17px;
     min-height: 44px;
-    height: 46px !important;
-  }
-  .home header {
-    height: 78px;
-  }
-  .home nav a:not(.btn) {
-    display: none;
-  }
-  .home .logo {
-    width: 174px;
-  }
-  .home header .btn {
-    width: auto;
-    min-height: 46px;
-    font-size: 18px;
+    height: 44px;
   }
   .login {
     display: block;
   }
   .scene {
-    height: 28vw;
+    height: min(30vw, 17dvh);
     background-position: 50% 57%;
   }
   .login section {
-    max-width: 660px;
+    --spacing: 1.35dvh;
+    max-width: 570px;
     margin: auto;
   }
   .activation {
@@ -1032,20 +974,6 @@ details[open] summary {
   }
   .activation form {
     padding: 30px;
-  }
-  #jobs {
-    grid-template-columns: 1fr 1fr;
-    height: auto;
-    gap: 25px;
-    padding: 24px;
-  }
-  #how {
-    gap: 15px;
-    font-size: 17px;
-  }
-  #how a {
-    flex-shrink: 0;
-    width: auto !important;
   }
   .desk {
     padding: 25px;
@@ -1076,61 +1004,9 @@ details[open] summary {
   body {
     font-size: 16px;
   }
-  .home header {
-    padding: 0 18px;
-  }
-  .logo,
-  .home .logo {
+  .logo {
     width: 150px;
   }
-  #intro {
-    height: auto;
-    background: #fff0f2;
-    padding: 32px 20px 0;
-    font-size: 16px;
-  }
-  #intro h1 {
-    font-size: clamp(26px, 8vw, 44px);
-    margin: 16px 0;
-  }
-  #intro p {
-    font-size: 15px;
-    line-height: 1.7;
-  }
-  #intro br:last-child {
-    display: block;
-  }
-  #intro .btn {
-    font-size: 17px;
-    width: 154px;
-    height: 48px;
-    margin: 20px 0 0;
-  }
-  #intro:after {
-    content: "";
-    display: block;
-    height: 75vw;
-    margin: 10px -20px 0;
-    background: url("/brand/hero.png") right center/cover;
-  }
-  #jobs {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-  #jobs span {
-    width: 38px;
-    height: 38px;
-    font-size: 15px;
-  }
-  #jobs strong {
-    font-size: 19px;
-    margin-bottom: 5px;
-  }
-  #how {
-    padding: 22px;
-    flex-wrap: wrap;
-  }
-  #how .btn,
   .btn,
   a.btn,
   .back,
@@ -1163,7 +1039,11 @@ details[open] summary {
   .invite h3 {
     font-size: 16px;
   }
+  .demo button {
+    min-height: clamp(34px, 4.8dvh, 44px);
+  }
   .demo > div:last-child {
+    gap: 6px;
     grid-template-columns: 1fr 1fr;
   }
   .pair,
@@ -1192,50 +1072,68 @@ details[open] summary {
     font-size: 16px;
   }
   .desk {
-    padding: 20px 16px 32px;
+    padding: clamp(10px, 2.1dvh, 20px) 14px;
   }
-  .dashHeading {
-    display: block;
+  .desk h1 {
+    font-size: 23px;
   }
-  .dashHeading .btn {
-    width: auto;
-    font-size: 16px;
-    min-height: 45px;
+  .desk .dashHeading p {
+    font-size: 14px;
+  }
+  .desk .dashHeading {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+  }
+  .dashHeading > div {
+    display: contents;
+  }
+  .desk .dashHeading p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 0;
   }
   .dashHeading small {
-    display: block;
+    font-size: 12px;
+  }
+  .dashHeading .btn {
+    padding: 6px 12px;
+    min-height: 38px;
+    font-size: 14px;
   }
   .kpis {
     grid-template-columns: 1fr 1fr;
-    margin-top: 20px;
+    gap: 8px;
+    margin-top: 1.8dvh;
   }
   .kpis button {
-    font-size: 16px;
-    height: 95px;
+    font-size: 14px;
+    min-height: 0;
+    height: auto;
+    padding: 1.2dvh 12px;
   }
   .kpis strong {
-    font-size: 24px;
+    font-size: clamp(19px, 3dvh, 24px);
   }
   .rowHeading {
-    height: auto;
-    padding: 30px 0 15px;
+    padding: 2dvh 0 1dvh;
   }
-  h2 {
-    font-size: 21px;
+  .desk h2 {
+    font-size: 18px;
   }
   .rowHeading small,
   .rows button span:last-child {
-    font-size: 13px;
+    font-size: 12px;
   }
   .rows {
-    padding: 0 15px;
+    padding: 0 12px;
   }
   .rows button {
     grid-template-columns: 1fr auto;
-    gap: 8px;
+    gap: 3px 6px;
     min-height: 0;
-    padding: 16px 0;
-    font-size: 15px;
+    padding: 1.2dvh 0;
+    font-size: 14px;
   }
   .rows b {
     grid-column: 2;
@@ -1279,6 +1177,21 @@ details[open] summary {
     width: 14vw;
     height: 14vw;
   }
+  .work dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .work dl > div {
+    padding: 10px;
+  }
+  .work .actions > :is(.btn, .soft, .pink) {
+    padding-inline: 9px;
+    font-size: 14px;
+  }
+  .work > div.actions > select {
+    min-width: 105px !important;
+    padding-inline: 6px;
+  }
   .work .panel {
     padding: 16px;
   }
@@ -1308,6 +1221,52 @@ details[open] summary {
   }
   .actions {
     gap: 8px;
+  }
+}
+@media (max-width: 690px) and (max-height: 690px) {
+  .desk {
+    padding-block: 9px;
+  }
+  .shell header {
+    min-height: 50px;
+  }
+  .rows button {
+    padding-block: 5px;
+  }
+  .rows b {
+    padding-block: 3px;
+  }
+  .kpis button {
+    padding-block: 6px;
+  }
+  .login .scene {
+    height: 9dvh;
+  }
+}
+@media (max-width: 690px) and (max-height: 600px) {
+  .desk .dashHeading {
+    gap: 1px 6px;
+  }
+  .dashHeading .btn {
+    min-height: 33px;
+  }
+  .kpis {
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .kpis button {
+    padding-block: 4px;
+  }
+  .rowHeading {
+    padding: 6px 0;
+  }
+  .rows button {
+    gap: 1px 5px;
+    padding-block: 4px;
+  }
+  .rows b {
+    font-size: 13px;
+    padding: 2px 5px;
   }
 }
 @media print {
@@ -1414,9 +1373,6 @@ details[open] summary {
     --space: clamp(12px, 2.3dvh, 28px);
     --body-size: clamp(14px, 1vw, 15.5px);
     --control: clamp(34px, 4.6dvh, 42px);
-  }
-  aside .logo {
-    width: clamp(124px, 10vw, 158px);
   }
   aside nav button,
   .settings {
