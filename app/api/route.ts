@@ -9,11 +9,15 @@ export async function POST(req: NextRequest) {
       status,
       headers: { "Cache-Control": "private, no-store" },
     });
-  const host = req.headers.get("host");
+  const host = req.headers.get("host")?.toLowerCase() || "";
+  // 미리보기 개발 서버에 한해 Cloudflare 임시 터널 주소를 같은 출처로 받는다. 운영 빌드는 local()에서 닫힌다.
+  const tunnel =
+    process.env.IZ_PREVIEW === "1" &&
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/.test(host);
   if (
     !local() ||
-    !["localhost:3097", "127.0.0.1:3097"].includes(host || "") ||
-    req.headers.get("origin") !== "http://" + host ||
+    !(["localhost:3097", "127.0.0.1:3097"].includes(host) || tunnel) ||
+    req.headers.get("origin") !== (tunnel ? "https://" : "http://") + host ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return reply({ error: "접근할 수 없습니다" }, 403);
