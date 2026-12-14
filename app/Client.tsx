@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import avatars from "../public/brand/avatars/index.json";
 import Work from "./Work";
+import Dashboard from "./Dashboard";
 import { Register, Invite, Inbound, Profile } from "./Forms";
 import { DialogHost } from "./Dialog";
 import { NavIcon } from "./NavIcon";
@@ -30,6 +31,7 @@ function Password({
   label = "비밀번호",
   placeholder = "비밀번호를 입력하세요",
   toggle = true,
+  iosChrome = false,
 }) {
   const [show, set] = useState(false);
   return (
@@ -37,6 +39,7 @@ function Password({
       {label}
       <span className="inside">
         <input
+          suppressHydrationWarning={iosChrome}
           name={name}
           type={show ? "text" : "password"}
           placeholder={placeholder}
@@ -54,7 +57,7 @@ function Password({
     </label>
   );
 }
-function Login({ demo, run }) {
+function Login({ demo, run, iosChrome }) {
   const email = useRef<HTMLInputElement>(null);
   // 화면 스크립트가 연결되기 전 누른 버튼은 아무 동작도 하지 않으므로 준비 후 활성화한다
   const [ready, setReady] = useState(false);
@@ -66,7 +69,9 @@ function Login({ demo, run }) {
         <Logo />
         <h1>로그인</h1>
         <p>최고관리자가 등록한 계정으로 로그인하세요.</p>
+        {/* 아이폰 크롬 자동 완성이 로그인 폼과 입력 칸에 식별자를 추가한다. */}
         <form
+          suppressHydrationWarning={iosChrome}
           onSubmit={(e) => {
             e.preventDefault();
             run("로그인", values(e));
@@ -75,6 +80,7 @@ function Login({ demo, run }) {
           <label>
             이메일
             <input
+              suppressHydrationWarning={iosChrome}
               ref={email}
               type="email"
               name="email"
@@ -82,7 +88,7 @@ function Login({ demo, run }) {
               required
             />
           </label>
-          <Password />
+          <Password iosChrome={iosChrome} />
           <div className="between links">
             <a href="/">메인으로</a>
             <button
@@ -194,101 +200,7 @@ export async function api(action, values = {}, request = crypto.randomUUID()) {
   if (!res.ok) throw Error(data.error);
   return data;
 }
-const captions = [
-  ["물류센터와 브랜드 계정의 현황입니다.", "확인할 업무"],
-  ["1센터의 오늘 입고와 인계 현황입니다.", "오늘의 작업"],
-  ["바구니와 작업 위치를 확인하고 상품을 스캔하세요.", "다음 작업"],
-  ["처리 기한이 가까운 문의부터 확인하세요.", "담당 상담 목록"],
-  ["위탁 보충과 자사 매입을 구분해 확인하세요.", "발주 요청과 입고 차이"],
-  ["이번 달 계약별 작업비 확인 현황입니다.", "작업 비용 예시"],
-  ...["확인이 필요한 업무", "확인이 필요한 업무", "최근 처리 내역"].map((x) => [
-    "",
-    x,
-  ]),
-];
-function Dashboard({ data, open }) {
-  const { me, items, kpis, rows, clock } = data;
-  const [sub, heading] = captions[me.screen - 3],
-    p = items[0];
-  const date = new Date(new Date(clock).getTime() + 32400000),
-    time = date.toISOString().slice(11, 16);
-  return (
-    <>
-      <div className="between dashHeading">
-        <div>
-          <h1>{me.menu[0]}</h1>
-          <p>
-            {me.partner
-              ? p
-                ? p.name + "   /   " + p.sku + "   ·   입출고 현황"
-                : "등록된 상품이 없습니다"
-              : sub}
-          </p>
-        </div>
-        {me.admin ? (
-          <a className="btn" href="/admin/accounts/new">
-            +　계정 등록
-          </a>
-        ) : me.partner && !me.viewer && me.rights.includes("등록") ? (
-          <a className="btn" href="/brand/inbound/new">
-            +　입고 신청
-          </a>
-        ) : (
-          <small>
-            {date.getUTCMonth() + 1}월 {date.getUTCDate()}일　{time} 기준
-          </small>
-        )}
-      </div>
-      <section className="kpis">
-        {kpis.map((k, i) => (
-          <button key={k.label} onClick={() => open("지표", String(i))}>
-            {k.label}
-            <strong>{k.value}</strong>
-          </button>
-        ))}
-      </section>
-      <div className="between rowHeading">
-        <h2>{heading}</h2>
-        <small>{me.viewer ? "조회 전용" : "최근 업데이트　" + time}</small>
-      </div>
-      <section className="panel rows">
-        {rows.map(([label, title, status, due, id], i) => (
-          <button
-            key={i}
-            onClick={() =>
-              open(
-                "상세",
-                id ||
-                  {
-                    "계정 요청": "계정·권한",
-                    "작업 비용": "정산",
-                    "파손 확인": "IN-A1",
-                    "상품 판정": "IN-A1",
-                    "입고 현황": "IN-A1",
-                    "입고 차이": "IN-A1",
-                    "고객 문의": me.brand === "B" ? "O-092" : "CS-081",
-                    "상품 누락": "CS-081",
-                    "포장 검수": "O-082",
-                    물류비: "B-100",
-                    "추가 작업": "B-100",
-                    합계: "B-100",
-                  }[label] ||
-                  label,
-              )
-            }
-          >
-            <strong>{label}</strong>
-            <span>{title}</span>
-            <b>{status}</b>
-            <span>{due}</span>
-          </button>
-        ))}
-        {!rows.length && <p>처리할 업무가 없습니다.</p>}
-      </section>
-    </>
-  );
-}
-export default function Client({ path, landing, demo }) {
+export default function Client({ path, landing, demo, iosChrome }) {
   const [data, setData] = useState<any>(),
     [error, warn] = useState(""),
     [busy, setBusy] = useState(false),
@@ -432,7 +344,7 @@ export default function Client({ path, landing, demo }) {
       {path === "/" ? (
         <Home landing={landing} />
       ) : path === "/login" ? (
-        <Login demo={demo} run={run} />
+        <Login demo={demo} run={run} iosChrome={iosChrome} />
       ) : path === "/activate" ? (
         <Activate run={run} />
       ) : !me ? (

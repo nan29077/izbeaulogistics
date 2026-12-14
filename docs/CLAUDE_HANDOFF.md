@@ -12,8 +12,9 @@
 ## 화면과 공유 링크 변경 사항
 
 - 메인은 창 높이에 맞춰 헤더, 배너, 브랜드 업무 4개, 푸터를 한 화면에 배치한다. 로그인 버튼은 헤더에만 둔다. 하단의 이용 방법 안내는 삭제했다. 서비스 소개 `/service`, 이용 방법 `/guide`, 브랜드 업무 `/brand-work`는 로그인 없이 열리며, 약관과 개인정보처리방침은 이즈뷰 공식 사이트로 연결한다. 배너에는 슬로건 한 문장만 두고 네 가지 업무는 제목과 아이콘으로 표시한다. 배너 높이를 화면 너비에 고정하거나 본문을 숨기면 안 된다. 로그인 후 메인 상단 문구는 ‘대시보드’다. 관리자는 긴 목록과 양식만 본문 안에서 스크롤한다.
+- 대시보드의 원형 차트는 역할별 주문·상담·입고·정산 문서를 한 단계에 한 번씩 집계한다. 항목별 건수를 누르면 같은 문서 목록이 열린다. 오른쪽에는 재고 수량, 배송 상자나 정산 금액이 표시된다. 안전 재고는 설정 수량이므로 부족 상품이 있을 때 네 수치의 합이 창고 보유와 다를 수 있다. 690px 이하에서는 차트를 전환한다. 최근 등록은 현재 계정이 조회할 수 있는 최신 문서 세 건이다.
 - 공개 헤더는 `app/PublicSite.tsx`의 메뉴 목록을 공유한다. 화면 너비 660px 이하 또는 터치 중심 기기에서 930px 이하이면 `app/PublicMenu.tsx`의 왼쪽 메뉴를 사용한다. 열려 있는 상태에서 데스크톱으로 바뀌면 자동으로 닫힌다.
-- 카카오톡과 아이폰 크롬은 초기 화면이 표시될 때 문서 속성을 추가한다. `app/layout.tsx`는 카카오톡에서 html과 body, 아이폰 크롬에서 html에만 React의 속성 불일치 경고를 생략한다. 하위 화면의 경고는 계속 검사한다. `tests/mobile.mjs`는 두 경우의 속성 변경과 터치 메뉴를 재현한다.
+- 카카오톡과 아이폰 크롬은 초기 화면이 표시될 때 문서 속성을 추가한다. `app/layout.tsx`는 카카오톡에서 html과 body, 아이폰 크롬에서 html에만 React의 속성 불일치 경고를 생략한다. 아이폰 크롬 자동 완성이 추가하는 식별자 때문에 로그인 폼과 이메일·비밀번호 입력 칸도 같은 브라우저에서만 예외 처리한다. 다른 요소의 경고는 계속 검사한다. `tests/mobile.mjs`는 두 경우의 속성 변경과 터치 메뉴를 재현한다.
 - Windows 미리보기에서 화면 이동 때 콘솔 창이 열리는 현상을 확인했다. `next.config.mjs`의 `experimental.workerThreads`는 경로 분석 작업을 서버 안에서 실행한다. 설정을 바꾼 후에는 미리보기 서버를 재시작한다. 종료 직후 Next.js가 잠금을 해제하는 데 몇 초 걸릴 수 있다.
 - 공개 메인에서 공유할 때 개발용 Cloudflare 임시 터널의 HTTPS 주소는 요청별로 생성된다. 일반 도메인은 `IZ_URL`을 사용한다. 공유 카드는 `app/share.ts`와 원본 `/brand/share.png`를 함께 사용한다. 개발 서버는 같은 출처의 임시 터널에서도 시연 로그인·업무 API를 허용하므로 터널은 시연 데이터로만 사용한다. 터널 종료 후 해당 주소의 카드를 새로 가져올 수 없다.
 - 같은 링크의 이전 이미지가 계속 보이면 [카카오톡 URL 메타정보 관리 안내](https://developers.kakao.com/docs/ko/tool/common)에 따라 공개 메인만 조회하고 캐시를 초기화한다. 개별 초대를 입력하면 안 된다. 카카오톡 시연 창은 실제 메시지를 보내지 않는다.
@@ -24,7 +25,8 @@
 |---|---|
 |메타데이터, 공개 경로와 인증 경계|app/share.ts, app/layout.tsx, app/[[...path]]/page.tsx, app/api/route.ts|
 |메인·공개 안내·푸터|app/PublicSite.tsx, app/Guides.tsx, app/home.css, app/guides.css|
-|대시보드·로그인·탭·프로필·입고|app/Client.tsx, app/Forms.tsx, app/Dialog.tsx, app/style.css, lib/dashboard.mjs|
+|대시보드·단계별 문서 목록|app/Dashboard.tsx, app/dashboard.css, app/Work.tsx, lib/dashboard.mjs, lib/overview.mjs|
+|로그인·탭·사이드바·프로필·입고|app/Client.tsx, app/NavIcon.tsx, app/Forms.tsx, app/Dialog.tsx, app/style.css|
 |목록·작업별 입력·CSV·엑셀·카메라와 라벨|app/Work.tsx, app/Tools.tsx, lib/scan.mjs|
 |세션·초대·재설정·소속·센터|lib/auth.mjs, lib/permissions.mjs, lib/sites.mjs|
 |업무 호출·응답 필터·감사·중복키·파일|lib/service.mjs|

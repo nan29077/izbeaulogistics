@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { documentGroups } from "../lib/overview.mjs";
 import { Camera, Labels } from "./Tools";
 import { parseScan } from "../lib/scan.mjs";
 import { fields } from "../lib/permissions.mjs";
@@ -692,10 +693,11 @@ export default function Work(props) {
   const input = useRef<HTMLInputElement>(null);
   const d = docs.find((x) => x.id === id),
     p = items.find((x) => x.id === (d?.item || sku)) || items[0];
-  const listData = page === "지표" ? data.kpis[+id] : null;
+  const stage = page === "처리 현황" ? documentGroups(data).groups[+id] : null;
+  const listData = page === "지표" ? data.kpis[+id] : stage;
   const key = query.trim().toLowerCase();
   const matches = (x) => JSON.stringify(x).toLowerCase().includes(key);
-  const filtered = docs.filter(
+  const filtered = (stage?.list || docs).filter(
     (x) =>
       (!period || x.at.slice(0, 10) >= period) &&
       (!filter || x.state === filter) &&
@@ -1061,7 +1063,13 @@ export default function Work(props) {
             ["주문", "전체"].includes(work) && <Orders {...props} />}
         </>
       )}
-      {listData ? (
+      {stage ? (
+        <section className="panel">
+          <h2>{stage.label} · {filtered.length}건</h2>
+          {filtered.map(line)}
+          {!filtered.length && <p>조건에 맞는 문서가 없습니다.</p>}
+        </section>
+      ) : listData ? (
         <section className="panel">
           <h2>
             {listData.label} · {listData.value}

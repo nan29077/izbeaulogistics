@@ -328,6 +328,17 @@ try {
       (await post("조회")).kpis.map((x) => x.value),
     );
     await shot(r.screen);
+    const stage = page.locator(".stageList button:enabled").first();
+    const stageCount = Number(
+      (await stage.locator("strong").innerText()).replace(/\D/g, ""),
+    );
+    await stage.click();
+    await page.locator(".work .panel .line").first().waitFor();
+    assert.equal(await page.locator(".work .panel .line").count(), stageCount);
+    await page.locator(".work .panel .line").first().click();
+    await page.locator('.work h1:has-text("·")').waitFor();
+    await page.locator(".work .back").click();
+    await page.locator(".kpis").waitFor();
     if (r === users[0]) {
       await goto("/", ".home");
       await checkHome("대시보드");
@@ -352,6 +363,15 @@ try {
       [2560, 1080],
     ]) {
       await page.setViewportSize({ width: w, height: h });
+      if (w < 691) {
+        await page.locator(".chartSwitch button").last().click();
+        assert.ok(await page.locator(".balances").isVisible());
+        await page.locator(".rowHeading button").last().click();
+        assert.ok(
+          (await page.locator('.rows[aria-label="최근 등록"] button').count()) >
+            0,
+        );
+      }
       assert.ok(
         await page
           .locator(".desk")

@@ -13,6 +13,15 @@ export async function checkMobileBrowsers(browser, baseURL) {
       await ctx.addInitScript((kakao) => {
         const observer = new MutationObserver(() => {
           if (!document.body) return;
+          if (!kakao && location.pathname === "/login") {
+            const elements = document.querySelectorAll(
+              ".login form, .login input",
+            );
+            if (elements.length < 3) return;
+            elements.forEach((el, i) =>
+              el.setAttribute("__gcruniqueid", String(i + 1)),
+            );
+          }
           observer.disconnect();
           const root = document.documentElement;
           if (kakao) {
@@ -106,6 +115,8 @@ export async function checkMobileBrowsers(browser, baseURL) {
       await drawer.getByRole("button", { name: "메뉴 닫기" }).tap();
       await page.locator(".publicHeader .btn").tap();
       await page.locator(".demo button:enabled").first().waitFor();
+      if (!kakao)
+        assert.equal(await page.locator("[__gcruniqueid]").count(), 3);
       assert.deepEqual(errors, []);
       assert.equal(await issues.count(), 0);
       console.log(

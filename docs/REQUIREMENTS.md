@@ -125,7 +125,7 @@ app/Forms.tsx, lib/auth.mjs · tests/browser.mjs · 세부 검수는 QA 및 PROG
 
 ## P06 · 공통 대시보드 — 어느 화면에서도 내 역할과 소속을 확인합니다
 
-app/Client.tsx, lib/service.mjs · tests/browser.mjs · 세부 검수는 QA 및 PROGRESS 참조
+app/Client.tsx, app/Dashboard.tsx, app/dashboard.css, app/Work.tsx, lib/service.mjs, lib/overview.mjs · tests/browser.mjs, tests/dashboard.test.mjs · 세부 검수는 QA 및 PROGRESS 참조
 
 - P06-01　모든 계정에 같은 배치를 적용하고 권한에 맞는 메뉴만 노출합니다. 아래는 라온뷰티의 브랜드 관리자가 입고 차이와 고객 문의를 확인하는 예시입니다.
 - P06-02　**화면 예시** / 상단에는 현재 소속, 프로필 이미지, 이름과 브랜드 관리자 역할을 표시합니다. 왼쪽 메뉴 하단의 메인으로와 로그아웃은 고정합니다. 본문은 실제 입고 980개, 출고 320개, 보유 660개, 추가 판매 가능 442개와 확인 요청을 표시합니다.

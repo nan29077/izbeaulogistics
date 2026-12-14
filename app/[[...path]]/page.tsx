@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { local, transaction } from "../../lib/db.mjs";
 import { identity } from "../../lib/auth.mjs";
@@ -67,6 +67,10 @@ export default async function Page({ params }) {
     <Client
       path={path}
       landing={landing}
+      iosChrome={
+        path === "/login" &&
+        /CriOS\//i.test((await headers()).get("user-agent") || "")
+      }
       demo={
         local() && path === "/login"
           ? templates().map(({ id, button }) => ({ id, button }))

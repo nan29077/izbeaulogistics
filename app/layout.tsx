@@ -1,4 +1,5 @@
 import "./style.css";
+import "./dashboard.css";
 import "./home.css";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
