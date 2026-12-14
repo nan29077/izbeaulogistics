@@ -11,6 +11,20 @@ const labels = {
   zone: "구역",
   fromWorker: "기존 담당",
   mergeOrders: "함께 담을 주문 (쉼표 구분)",
+  inboundRate: "입고 작업 단가 (개)",
+  returnRate: "반품 검수 단가 (개)",
+  storageRate: "보관 단가 (개·일)",
+  materialRate: "포장 자재 단가 (상자)",
+  refundStatus: "판매처 환불 결과",
+  refundAmount: "환불 금액",
+  policy: "교환 방식",
+  exchange: "교환 주문",
+  exchangeOrder: "교환 주문",
+  returnDoc: "회수 문서",
+  workDate: "작업일",
+  carried: "이월",
+  correction: "정정 대상",
+  rateNow: "현재 요율",
   columns: "파일 열 제목 11개 (표준 순서, 쉼표 구분)",
   mergedBox: "합포장 상자",
   order: "연결 주문",
@@ -228,6 +242,8 @@ const selects = {
     "공급 요청",
   ],
   method: ["선조립", "주문 조립"],
+  policy: ["회수 후 출고", "선출고"],
+  refundStatus: ["완료", "거절"],
   type: ["감소", "증가", "폐기", "공급처 반송", "소유권 변경"],
   transport: ["차량 배송", "택배"],
   paid: ["확인", "미확인"],
@@ -1140,6 +1156,25 @@ export default function Work(props) {
               ...b,
               centers: (b.centers || ["1센터"]).join(", "),
               contractActions: b.actions?.join(", ") || "역할 전체",
+              rateNow: (() => {
+                const r = (b.rates || []).at(-1);
+                return r
+                  ? r.date +
+                      " 기준 · 상자 " +
+                      r.base +
+                      " / 추가 " +
+                      r.extra +
+                      " / 입고 " +
+                      r.inboundRate +
+                      " / 반품 " +
+                      r.returnRate +
+                      " / 보관 " +
+                      r.storageRate +
+                      " / 자재 " +
+                      r.materialRate +
+                      "원"
+                  : "기본 " + b.base + " / " + b.extra + "원";
+              })(),
             })),
           )}
         </>
