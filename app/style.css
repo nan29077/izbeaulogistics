@@ -1346,3 +1346,62 @@ details[open] summary {
     left: 0;
   }
 }
+
+/* 업무 공간 로딩 · 파비콘 종이비행기가 가볍게 날아오르는 동작 */
+.loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, #fff6fa, #f1f8ff);
+}
+.loading span {
+  position: relative;
+  display: block;
+  width: 52px;
+  height: 52px;
+}
+.loading img {
+  display: block;
+  width: 52px;
+  height: 52px;
+  animation: glide 1.6s ease-in-out infinite;
+}
+.loading span::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  width: 34px;
+  height: 6px;
+  margin-left: -17px;
+  border-radius: 50%;
+  background: #205bbe22;
+  animation: glideShadow 1.6s ease-in-out infinite;
+}
+@keyframes glide {
+  0%,
+  100% {
+    transform: translate(-3px, 3px) rotate(-4deg);
+  }
+  50% {
+    transform: translate(3px, -7px) rotate(5deg);
+  }
+}
+@keyframes glideShadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scaleX(0.7);
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading img,
+  .loading span::after {
+    animation-duration: 3.2s;
+  }
+}

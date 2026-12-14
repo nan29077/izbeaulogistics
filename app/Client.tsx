@@ -500,7 +500,11 @@ export default function Client({ path, landing, demo }) {
       ) : path === "/activate" ? (
         <Activate run={run} />
       ) : !me ? (
-        <p role="status">업무 공간을 불러오고 있습니다.</p>
+        <div className="loading" role="status" aria-label="업무 공간을 불러오는 중">
+          <span>
+            <img src="/brand/identity/favicon.svg" alt="" width={52} height={52} />
+          </span>
+        </div>
       ) : (
         <div className={"shell " + (drawer ? "expanded" : "")}>
           {drawer && (
