@@ -6,6 +6,13 @@ import { fields } from "../lib/permissions.mjs";
 import { authPrompt, imageFile, readRows } from "./Forms";
 import { values } from "./Client";
 const labels = {
+  center: "센터",
+  dest: "도착 센터",
+  zone: "구역",
+  fromWorker: "기존 담당",
+  centers: "보관 센터 (쉼표 구분)",
+  contractActions: "허용 업무 (쉼표 구분, 비우면 역할 전체)",
+  outside: "계약 센터 밖",
   pendingSku: "미등록 옵션",
   confirmPack: "동봉물 확인",
   provider: "연동 대상",
@@ -291,7 +298,15 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     cartons: 0,
     singles: doc?.expected ? doc.expected - doc.arrived : 1,
     from: c?.location,
-    to: "A-03-02",
+    to:
+      data.locations.find(
+        (l) =>
+          data.places[l]?.center === (doc?.dest || doc?.center || "1센터"),
+      ) || "A-03-02",
+    center:
+      name === "센터 이송"
+        ? data.centers.find((x) => x.id !== c?.center)?.id
+        : doc?.center,
     safety: 0,
     pack: 24,
     version: 1,
@@ -310,6 +325,8 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
         : selects.mode,
     brand: data.brands,
     worker: data.workers,
+    fromWorker: data.workers,
+    center: data.centers.map((c) => ({ id: c.id, name: c.name })),
     box: boxes.map((x) => ({ id: x.id, name: x.id + " · " + x.qty + "개" })),
     item: data.items.map((x) => ({
       id: x.id,
@@ -700,7 +717,19 @@ export default function Work(props) {
           <strong>{u.name}</strong>
           <span>
             {u.email} · {u.disabled ? "정지" : u.active ? "활성" : "초대 대기"}{" "}
-            · {u.grants.map((g) => g.brand + " / " + g.template).join(", ")}
+            ·{" "}
+            {u.grants
+              .map(
+                (g) =>
+                  g.brand +
+                  " / " +
+                  g.template +
+                  " / " +
+                  (g.warehouse || "1센터") +
+                  (g.zones ? " " + g.zones.join(",") + "구역" : "") +
+                  (g.limit ? " · 상한 " + g.limit : ""),
+              )
+              .join(", ")}
           </span>
           {!u.active && (
             <a href={"/admin/accounts/" + u.id + "/invite"}>계정 안내</a>
@@ -749,6 +778,37 @@ export default function Work(props) {
                   <label>
                     사용 기한
                     <input name="until" type="date" />
+                  </label>
+                  <label>
+                    허용 센터
+                    <select
+                      name="warehouse"
+                      defaultValue={u.grants[0].warehouse || "1센터"}
+                    >
+                      <option value="*">전체 센터</option>
+                      {data.centers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    담당 구역
+                    <input
+                      name="zones"
+                      placeholder="A,B · 비우면 전체"
+                      defaultValue={(u.grants[0].zones || []).join(",")}
+                    />
+                  </label>
+                  <label>
+                    승인 상한
+                    <input
+                      name="limit"
+                      inputMode="numeric"
+                      placeholder="비우면 제한 없음"
+                      defaultValue={u.grants[0].limit || ""}
+                    />
                   </label>
                   <label>
                     권한
@@ -977,7 +1037,18 @@ export default function Work(props) {
       ) : work === "계정·권한" && me.admin ? (
         accountsView
       ) : work === "계약" && me.admin ? (
-        events(brands)
+        <>
+          <button className="btn" onClick={() => go("계약 조건")}>
+            보관 센터·허용 업무 변경
+          </button>
+          {events(
+            brands.map((b) => ({
+              ...b,
+              centers: (b.centers || ["1센터"]).join(", "),
+              contractActions: b.actions?.join(", ") || "역할 전체",
+            })),
+          )}
+        </>
       ) : work === "감사" && me.admin ? (
         events(audit)
       ) : work === "연동" && me.admin ? (
@@ -1080,6 +1151,13 @@ export default function Work(props) {
               ).map((x, i) => (
                 <article key={i} className="slot">
                   <strong>{x.location}</strong>
+                  {data.places[x.location] && (
+                    <small>
+                      {" "}
+                      {data.places[x.location].center} ·{" "}
+                      {data.places[x.location].zone}구역
+                    </small>
+                  )}
                   <p>
                     {x.lot} {x.qty}개 ·{" "}
                     {x.hold ? "보류" : x.qty ? "보관" : "빈 칸"}

@@ -40,7 +40,7 @@ export function Register({ data, run }) {
           f.company,
           data.roles.find((x) => x.id === role).name,
           data.brands.find((x) => x.id === brand)?.name || "전체",
-          "1센터",
+          f.warehouse === "*" ? "전체 센터" : f.warehouse || "1센터",
           role === "brand-viewer" ? "조회" : rights,
           "동일 이메일은 기존 계정의 범위를 확인해 추가합니다.",
         ].join(" · "),
@@ -139,7 +139,17 @@ export function Register({ data, run }) {
             연락처
             <input name="phone" type="tel" />
           </label>
-          허용 창고 · 1센터
+          <label>
+            허용 센터
+            <select name="warehouse" defaultValue="1센터">
+              {(data.centers || []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+              <option value="*">전체 센터</option>
+            </select>
+          </label>
           <div className="actions">
             {["조회", "등록", "변경", "승인", "내보내기"].map((x) => (
               <label key={role + x}>
