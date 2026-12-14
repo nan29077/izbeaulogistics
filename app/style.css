@@ -1405,3 +1405,61 @@ details[open] summary {
     animation-duration: 3.2s;
   }
 }
+
+/* 업무 화면 글자 크기 정리 · 메뉴와 본문을 한 단계 작고 촘촘하게 맞춘다 */
+@media (min-width: 691px) {
+  .shell {
+    --sidebar-w: clamp(188px, 14.5vw, 232px);
+    --topbar-h: clamp(52px, 7.2dvh, 66px);
+    --space: clamp(12px, 2.3dvh, 28px);
+    --body-size: clamp(14px, 1vw, 15.5px);
+    --control: clamp(34px, 4.6dvh, 42px);
+  }
+  aside .logo {
+    width: clamp(124px, 10vw, 158px);
+  }
+  aside nav button,
+  .settings {
+    min-height: clamp(32px, 4.4dvh, 42px);
+    gap: 10px;
+  }
+  aside nav button:before {
+    width: 8px;
+    height: 8px;
+  }
+  .desk h1 {
+    font-size: clamp(21px, min(1.8vw, 3.4dvh), 28px);
+  }
+  .desk h2 {
+    font-size: clamp(16px, 1.2vw, 19px);
+  }
+  .kpis button {
+    min-height: clamp(76px, 12dvh, 118px);
+  }
+  .kpis strong {
+    font-size: clamp(21px, min(1.9vw, 3.6dvh), 31px);
+  }
+  .rows button {
+    min-height: clamp(46px, 7.4dvh, 78px);
+  }
+  .work {
+    font-size: min(var(--body-size), 15px);
+  }
+  .work :is(input:not([type="checkbox"]), select, .btn, .soft, .back, .pink) {
+    min-height: clamp(32px, 4.3dvh, 40px);
+  }
+  .work > form.actions + .actions button {
+    min-height: 32px;
+  }
+  .work dt {
+    font-size: 13px;
+  }
+  .work .pink {
+    font-size: 14px;
+  }
+  .busy,
+  .toast {
+    font-size: 15px;
+    padding: 13px 20px;
+  }
+}
