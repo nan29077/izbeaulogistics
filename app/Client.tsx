@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import avatars from "../public/brand/avatars/index.json";
 import Work from "./Work";
 import { Register, Invite, Inbound, Profile } from "./Forms";
+import { DialogHost } from "./Dialog";
 export function Logo() {
   return (
     <a href="/" className="logo">
@@ -584,6 +585,7 @@ export default function Client({ path, landing, demo }) {
           </main>
         </div>
       )}
+      <DialogHost />
       {busy && (
         <div className="busy" role="status">
           처리 중…

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { Avatar, values } from "./Client";
+import { ask, confirmBox } from "./Dialog";
 export const imageFile = (f: File, video = false) =>
   new Promise<string>((ok, no) => {
     if (
@@ -16,7 +17,7 @@ export const imageFile = (f: File, video = false) =>
     reader.readAsDataURL(f);
   });
 export function authPrompt(me) {
-  return prompt(
+  return ask(
     me.id === "superadmin"
       ? "시연 재인증 · 최고관리자 이름을 입력하세요"
       : "현재 비밀번호를 입력하세요",
@@ -33,7 +34,7 @@ export function Register({ data, run }) {
     const f = values(e);
     const rights = new FormData(e.currentTarget).getAll("권한").join(" ");
     if (
-      !confirm(
+      !(await confirmBox(
         [
           f.name,
           f.email,
@@ -44,13 +45,15 @@ export function Register({ data, run }) {
           role === "brand-viewer" ? "조회" : rights,
           "동일 이메일은 기존 계정의 범위를 확인해 추가합니다.",
         ].join(" · "),
-      )
+      ))
     )
       return;
+    const auth = await authPrompt(data.me);
+    if (auth === null) return;
     const r = await run("계정 등록", {
       ...f,
       rights,
-      confirm: authPrompt(data.me),
+      confirm: auth,
     });
     if (r?.raw) goInvite(r);
   };
@@ -295,7 +298,9 @@ export function Invite({ data, run, path, warn }) {
               className="soft"
               key={a}
               onClick={async () => {
-                const r = await run(a, { id, confirm: authPrompt(data.me) });
+                const auth = await authPrompt(data.me);
+                if (auth === null) return;
+                const r = await run(a, { id, confirm: auth });
                 if (r) set(r.raw || "");
               }}
             >

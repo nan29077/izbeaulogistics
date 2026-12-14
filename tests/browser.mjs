@@ -170,10 +170,11 @@ try {
   await page.fill("[name=name]", "정서윤");
   await page.fill("[name=email]", email);
   await page.fill("[name=company]", "A유통");
-  page.on("dialog", async (dialog) => {
-    await dialog.accept(dialog.type() === "prompt" ? "정우진" : undefined);
-  });
   await page.locator(".entry .btn").click();
+  // 앱 확인 창: 등록 내용 확인 후 최고관리자 재인증
+  await page.locator(".dialog .btn").click();
+  await page.locator(".dialog input").fill("정우진");
+  await page.locator(".dialog .btn").click();
   await page.locator(".invite .kakao:enabled").waitFor();
   await shot(13);
   const link = await page.locator('a[href*="/activate#"]').getAttribute("href");

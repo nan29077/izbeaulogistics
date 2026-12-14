@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { ask } from "./Dialog";
 export function Camera({ accept, close, warn }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -110,7 +111,7 @@ export function Labels({ run, data, p, doc, warn }) {
           <button
             className="btn"
             onClick={async () => {
-              const note = prompt("출력 사유를 입력하세요");
+              const note = await ask("출력 사유를 입력하세요");
               if (!note) return;
               if (await run("라벨 인쇄", { code, note })) {
                 document.body.classList.add("printing");

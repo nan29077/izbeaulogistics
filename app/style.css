@@ -1463,3 +1463,276 @@ details[open] summary {
     padding: 13px 20px;
   }
 }
+
+/* 톤앤매너 정리 · 업무 화면 간격, 선택박스, 스크롤바, 팝업과 알림 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #a9d2f3 transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #a9d2f3;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--brand-pink);
+}
+.work {
+  line-height: 1.6;
+}
+.work .panel > * + * {
+  margin-top: 14px;
+}
+.work .panel > h2 {
+  margin-bottom: 4px;
+}
+.work .panel > p {
+  color: var(--muted);
+}
+.work .panel > :is(.btn, .soft, .pink) {
+  margin-right: 8px;
+}
+.work .line {
+  padding-block: clamp(12px, 1.9dvh, 18px);
+}
+.work .pair {
+  gap: 18px 20px;
+}
+.work .pair label,
+.modal label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.work details > form,
+.work details > div {
+  margin-top: 12px;
+}
+.work dl > div {
+  padding: 14px 16px;
+}
+.work dd {
+  margin-top: 4px;
+}
+
+/* 선택박스 · 하늘색 테두리와 화살표, 펼친 목록도 같은 톤 */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 42px !important;
+  background: white
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.2 7 9.2l4-4' fill='none' stroke='%231D60B5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 15px center;
+  border-radius: var(--field-radius);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+select:hover,
+input:not([type="checkbox"]):hover {
+  border-color: #9cc7ee;
+}
+select:focus-visible,
+input:not([type="checkbox"]):focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px #e1f2ffcc;
+}
+option {
+  color: var(--navy);
+  background: white;
+}
+option:checked {
+  background: var(--sky);
+  color: var(--primary);
+}
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select::picker-icon {
+    display: none;
+  }
+  select {
+    display: flex;
+    align-items: center;
+  }
+  ::picker(select) {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 6px;
+    margin-top: 6px;
+    background: white;
+    box-shadow: 0 14px 34px #172f531f;
+    max-height: min(320px, 55dvh);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--brand-pink) #fff2f7;
+  }
+  select option {
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 0.95em;
+    line-height: 1.4;
+  }
+  select option::checkmark {
+    display: none;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--pink);
+    color: var(--pink-ink);
+    outline: none;
+  }
+  select option:checked {
+    background: var(--sky);
+    color: var(--primary);
+    font-weight: 700;
+  }
+}
+
+/* 팝업 · 흐린 배경 위에 둥근 카드 */
+.modal {
+  background: #172f5333;
+  backdrop-filter: blur(3px);
+  animation: fadeIn 0.15s ease-out;
+}
+.modal .panel {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--brand-pink);
+  box-shadow: 0 24px 60px #172f532e;
+  animation: rise 0.18s ease-out;
+}
+.modal .panel > .between {
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.modal .panel > .between button {
+  color: var(--muted);
+  font-weight: 400;
+}
+.modal .panel > p {
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.modal .panel .actions {
+  margin-top: 20px;
+}
+.dialog .panel {
+  width: min(420px, 92vw);
+  text-align: center;
+  padding: 28px 26px 22px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.dialog .dialogIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, var(--pink), var(--sky));
+  margin-bottom: 12px;
+}
+.dialog p {
+  color: var(--navy);
+  white-space: pre-wrap;
+}
+.dialog input {
+  margin-top: 14px;
+  height: 44px;
+  font-size: 15px;
+  text-align: left;
+}
+.dialog .actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.dialog .actions button {
+  min-width: 110px;
+  min-height: 42px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+/* 알림 · 흰 카드와 분홍 포인트, 처리 중은 하늘색 */
+.toast {
+  background: white;
+  color: var(--navy);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--brand-pink);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px #172f5326;
+  font-size: 15px;
+  padding: 13px 18px;
+  animation: rise 0.18s ease-out;
+}
+.toast button {
+  color: var(--primary);
+}
+.busy {
+  background: var(--sky);
+  color: var(--primary);
+  border: 1px solid #bfe0fb;
+  border-radius: 999px;
+  box-shadow: 0 10px 26px #172f531f;
+  font-size: 14px;
+  padding: 10px 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .modal .panel,
+  .toast {
+    animation: none;
+  }
+}
+.work .line > details.grant[open] {
+  flex-basis: 100%;
+  order: 9;
+}
+.work .grantForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px 16px;
+  align-items: end;
+  margin-top: 12px;
+  padding: 18px;
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.work .grantForm label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.work .grantForm :is(input, select) {
+  margin-top: 0;
+}

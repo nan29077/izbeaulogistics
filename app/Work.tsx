@@ -4,6 +4,7 @@ import { Camera, Labels } from "./Tools";
 import { parseScan } from "../lib/scan.mjs";
 import { fields } from "../lib/permissions.mjs";
 import { authPrompt, imageFile, readRows } from "./Forms";
+import { ask as askText, notice } from "./Dialog";
 import { values } from "./Client";
 const labels = {
   center: "센터",
@@ -559,11 +560,12 @@ function Orders({ data, run, warn }) {
         <button
           type="button"
           className="soft"
-          onClick={() => {
-            const channel = prompt(
+          onClick={async () => {
+            const channel = await askText(
               "이 파일의 열 제목을 표준 순서로 저장합니다. 매핑 이름(판매처)을 입력하세요.",
             );
-            const order = prompt(
+            if (!channel) return;
+            const order = await askText(
               "표준 순서(" + standard + ")대로 파일의 열 제목을 쉼표로 입력하세요.",
               header.join(","),
             );
@@ -848,43 +850,60 @@ export default function Work(props) {
             <>
               <button
                 className="soft"
-                onClick={() =>
-                  run(u.disabled ? "해제" : "정지", {
-                    id: u.id,
-                    confirm: authPrompt(me),
-                  })
-                }
+                onClick={async () => {
+                  const auth = await authPrompt(me);
+                  if (auth !== null)
+                    run(u.disabled ? "해제" : "정지", { id: u.id, confirm: auth });
+                }}
               >
                 {u.disabled ? "해제" : "정지"}
               </button>
-              <details>
+              <details className="grant">
                 <summary>권한 변경</summary>
                 <form
-                  onSubmit={(e) => {
+                  className="grantForm"
+                  onSubmit={async (e) => {
                     e.preventDefault();
-                    run("권한 변경", {
-                      id: u.id,
-                      email: u.email,
-                      ...values(e),
-                      confirm: authPrompt(me),
-                    });
+                    const v = values(e);
+                    const auth = await authPrompt(me);
+                    if (auth !== null)
+                      run("권한 변경", {
+                        id: u.id,
+                        email: u.email,
+                        ...v,
+                        confirm: auth,
+                      });
                   }}
                 >
-                  <select name="template" aria-label="역할">
-                    {data.roles.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select name="brand" aria-label="범위">
-                    <option value="*">전체</option>
-                    {brands.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                  <label>
+                    역할
+                    <select
+                      name="template"
+                      aria-label="역할"
+                      defaultValue={u.grants[0].template}
+                    >
+                      {data.roles.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    범위
+                    <select
+                      name="brand"
+                      aria-label="범위"
+                      defaultValue={u.grants[0].brand}
+                    >
+                      <option value="*">전체</option>
+                      {brands.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label>
                     사용 기한
                     <input name="until" type="date" />
@@ -924,7 +943,7 @@ export default function Work(props) {
                     권한
                     <input name="rights" defaultValue={u.grants[0].rights} />
                   </label>
-                  <button>기존 범위 교체</button>
+                  <button className="btn">기존 범위 교체</button>
                 </form>
               </details>
             </>
@@ -1090,7 +1109,7 @@ export default function Work(props) {
                 <button
                   onClick={async () => {
                     const r = await run("원문", { id: d.id });
-                    if (r) alert(r.address);
+                    if (r) await notice(r.address);
                   }}
                 >
                   배송지 원문
@@ -1189,12 +1208,12 @@ export default function Work(props) {
           <p>판매처 · 셀러브릭스 · 공급처 · 택배 · 회계 · 고객 안내</p>
           <button
             className="soft"
-            onClick={() =>
-              run("초대 기한", {
-                hours: prompt("초대 유효 시간", "24"),
-                confirm: authPrompt(me),
-              })
-            }
+            onClick={async () => {
+              const hours = await askText("초대 유효 시간", "24");
+              if (hours === null) return;
+              const auth = await authPrompt(me);
+              if (auth !== null) run("초대 기한", { hours, confirm: auth });
+            }}
           >
             초대 기한 변경
           </button>
