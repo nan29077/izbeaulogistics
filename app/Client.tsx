@@ -4,6 +4,7 @@ import avatars from "../public/brand/avatars/index.json";
 import Work from "./Work";
 import { Register, Invite, Inbound, Profile } from "./Forms";
 import { DialogHost } from "./Dialog";
+import { NavIcon } from "./NavIcon";
 import { Home, Logo } from "./PublicSite";
 export function Avatar({ id, photo = "", size = 61 }) {
   const a = avatars[id - 1];
@@ -458,7 +459,8 @@ export default function Client({ path, landing, demo }) {
                   className={selected === i ? "active" : ""}
                   onClick={() => open(i ? name : "")}
                 >
-                  {name}
+                  <NavIcon name={name} />
+                  <span>{name}</span>
                 </button>
               ))}
             </nav>
@@ -466,11 +468,18 @@ export default function Client({ path, landing, demo }) {
               className={selected === -1 ? "active settings" : "settings"}
               href="/settings/profile"
             >
-              내 설정
+              <NavIcon name="내 설정" />
+              <span>내 설정</span>
             </a>
             <footer>
-              <a href="/">메인으로</a>
-              <button onClick={() => run("로그아웃")}>로그아웃</button>
+              <a href="/">
+                <NavIcon name="메인" />
+                메인으로
+              </a>
+              <button onClick={() => run("로그아웃")}>
+                <NavIcon name="로그아웃" />
+                로그아웃
+              </button>
             </footer>
           </aside>
           <header>

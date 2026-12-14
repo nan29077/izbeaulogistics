@@ -1692,3 +1692,110 @@ option:checked {
 .work .grantForm :is(input, select) {
   margin-top: 0;
 }
+
+/* 왼쪽 메뉴 · 선 아이콘, 흰 카드형 선택 표시와 분홍 포인트 */
+aside {
+  background: linear-gradient(180deg, #eaf5ff 0%, #f2f8ff 62%, #fff4f8 100%);
+  border-right: 1px solid #dbeaf8;
+}
+aside nav::before {
+  content: "업무 메뉴";
+  display: block;
+  padding: 0 12px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #7f9cbc;
+}
+aside nav button,
+.settings {
+  position: relative;
+  gap: 11px;
+  padding: 6px 12px 6px 14px;
+  border-radius: 11px;
+  color: var(--nav-copy);
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+aside nav button:before {
+  display: none;
+}
+aside .navIcon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: #7ea8d3;
+  transition: color 0.15s;
+}
+aside nav button:hover:not(.active),
+a.settings:hover:not(.active) {
+  background: #ffffffc4;
+  color: var(--primary);
+}
+aside nav button:hover .navIcon,
+a.settings:hover .navIcon,
+aside .active .navIcon {
+  color: var(--primary);
+}
+aside .active {
+  background: white;
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow:
+    0 4px 14px #1d60b512,
+    0 0 0 1px #d4e7fa;
+}
+aside .active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--brand-pink);
+}
+a.settings {
+  font-weight: 600;
+  margin-block: 8px 10px;
+}
+aside footer {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 12px;
+  border-top-color: #d5e7f8;
+}
+aside footer > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  font-size: 0.9em;
+  white-space: nowrap;
+  min-width: 0;
+  padding: 0 8px;
+}
+aside footer a {
+  border: 1px solid #d6e8fa;
+  color: var(--primary);
+}
+aside footer button {
+  border: 1px solid #f8d2e2;
+}
+aside footer > *:hover {
+  filter: brightness(0.98);
+  box-shadow: 0 3px 10px #172f5314;
+}
+aside footer .navIcon {
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+@media (min-width: 931px) {
+  aside footer > * {
+    min-height: clamp(34px, 4.4dvh, 40px);
+  }
+}
