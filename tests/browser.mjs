@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
 import { templates } from "../lib/seed.mjs";
+import { checkMobileBrowsers } from "./mobile.mjs";
 if (!process.env.IZ_SPACE?.startsWith("qa-"))
   throw Error("격리 검수 서버에서만 실행합니다");
 process.on("uncaughtException", (e) => {
@@ -168,6 +169,14 @@ async function checkHome(label) {
     [3440, 1440],
   ]) {
     await page.setViewportSize({ width, height });
+    assert.equal(
+      await page.locator(".publicMenuToggle").isVisible(),
+      width <= 660,
+    );
+    assert.equal(
+      await page.locator(".publicHeader > nav").isVisible(),
+      width > 660,
+    );
     const visible = await page.evaluate(() => {
       const root = document.documentElement;
       return (
@@ -178,6 +187,8 @@ async function checkHome(label) {
             ".home section > *, .home header > *, #intro > *, .home footer > *, .home nav > *",
           ),
         ].every((el) => {
+          if (el.closest(".publicHeader") && !el.getClientRects().length)
+            return true;
           const rect = el.getBoundingClientRect();
           const parent = el.parentElement.getBoundingClientRect();
           return (
@@ -217,6 +228,7 @@ try {
   );
   await shot(1);
   await checkHome("로그인");
+  await checkMobileBrowsers(browser, base);
   await checkSharing(
     "preview-test.trycloudflare.com",
     "https://preview-test.trycloudflare.com",
@@ -272,9 +284,10 @@ try {
     ...[16, 32, 48].map((x) => "/brand/identity/favicon-" + x + ".png"),
   ])
     assert.equal((await ctx.request.get(url)).status(), 200);
-  await width(390);
   for (const path of ["/service", "/guide", "/brand-work"]) {
-    const link = page.locator('header nav a[href="' + path + '"]');
+    await width(390);
+    await page.getByRole("button", { name: "메뉴 열기" }).click();
+    const link = page.locator('.publicDrawer a[href="' + path + '"]');
     const name = await link.innerText();
     await link.click();
     await page.waitForURL(base + path);

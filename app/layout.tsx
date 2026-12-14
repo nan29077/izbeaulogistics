@@ -61,10 +61,20 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: "/site.webmanifest",
   };
 }
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  // 카카오톡은 React가 연결되기 전에 html에 안전 영역, body에 글자 배율을 설정한다.
+  // 앱이 주입한 속성은 유지하고, 두 요소 아래 본문은 계속 검사한다.
+  // 아이폰 크롬은 html에 __gcrremoteframetoken을 추가한다.
+  const agent = (await headers()).get("user-agent") || "";
+  const kakao = /KAKAOTALK/i.test(agent);
+  const iosChrome = /CriOS\//i.test(agent);
   return (
-    <html lang="ko">
-      <body>{children}</body>
+    <html lang="ko" suppressHydrationWarning={kakao || iosChrome}>
+      <body suppressHydrationWarning={kakao}>{children}</body>
     </html>
   );
 }

@@ -26,16 +26,16 @@
 .publicHeader .logo {
   width: clamp(120px, min(14vw, 21dvh), 200px);
 }
-.publicHeader nav {
+.publicHeader > nav {
   gap: clamp(20px, 3.4vw, 70px);
   margin-left: auto;
 }
-.publicHeader nav a {
+.publicHeader > nav a {
   color: var(--muted);
   padding: 0.45em 0;
   white-space: nowrap;
 }
-.publicHeader nav a:is(:hover, [aria-current]) {
+.publicHeader > nav a:is(:hover, [aria-current]) {
   color: var(--primary);
   box-shadow: inset 0 -2px;
 }
@@ -46,6 +46,30 @@
   font-size: 1em;
   flex-shrink: 0;
   border-radius: 0.55em;
+}
+.home .publicHeader {
+  min-height: clamp(48px, 8dvh, 78px);
+  font-size: clamp(14px, min(1.12vw, 2dvh), 17px);
+  gap: clamp(18px, 2.7vw, 46px);
+}
+.home .logo {
+  width: clamp(102px, min(11.9vw, 17.85dvh), 170px);
+}
+.home .publicHeader > nav {
+  gap: clamp(12px, 1.9vw, 38px);
+}
+.home .publicHeader > nav a {
+  padding: 0.56em 0.62em;
+  border-radius: 0.55em;
+}
+.home .publicHeader > nav a:is(:hover, :focus-visible) {
+  background: var(--how-to);
+  box-shadow: none;
+}
+.home .publicHeader .btn {
+  min-height: clamp(34px, 4.7dvh, 44px);
+  padding-inline: 1.55em;
+  border-radius: 0.65em;
 }
 .publicFoot {
   border-top: 1px solid var(--line);
@@ -91,10 +115,19 @@
   .publicHeader {
     gap: 3vw;
   }
-  .publicHeader nav {
+  .publicHeader > nav {
     gap: 2.75vw;
   }
   .publicHeader .btn {
+    padding-inline: 1.15em;
+  }
+  .home .publicHeader {
+    gap: 2.5vw;
+  }
+  .home .publicHeader > nav {
+    gap: 1.5vw;
+  }
+  .home .publicHeader .btn {
     padding-inline: 1.15em;
   }
   .publicFoot {
@@ -105,29 +138,115 @@
     display: none;
   }
 }
-@media (max-width: 660px) and (orientation: portrait), (max-width: 520px) {
-  .publicHeader {
+.publicMenuToggle {
+  display: none;
+}
+.publicMenuToggle,
+.drawerTop button {
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--navy);
+}
+.publicMenuToggle:active,
+.drawerTop button:active {
+  background: var(--how-to);
+}
+html:has(.publicDrawer[open]) {
+  overflow: hidden;
+}
+.publicDrawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: white;
+  color: var(--navy);
+  width: min(82vw, 320px);
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  font-size: 16px;
+  overscroll-behavior: contain;
+}
+.publicDrawer::backdrop {
+  background: rgb(13 36 66 / 38%);
+}
+.drawerBody {
+  min-height: 100%;
+  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom)
+    max(16px, env(safe-area-inset-left));
+}
+.drawerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding-left: 14px;
+  font-size: 19px;
+  border-bottom: 1px solid var(--line);
+}
+.drawerTop button {
+  display: grid;
+}
+.publicDrawer nav {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding-block: 16px;
+}
+.publicDrawer nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 12px;
+  color: var(--navy);
+}
+.publicDrawer nav a::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid var(--nav-dot);
+  border-right: 2px solid var(--nav-dot);
+  transform: rotate(45deg);
+}
+.publicDrawer nav a:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--primary);
+  background: var(--how-to);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .publicDrawer[open] {
+    animation: openDrawer 180ms ease-out;
+  }
+  @keyframes openDrawer {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+}
+@media (max-width: 660px), (max-width: 930px) and (pointer: coarse) {
+  .publicSite .publicHeader {
+    min-height: clamp(52px, 7.4dvh, 64px);
+    font-size: clamp(13px, 3.45vw, 15px);
+    gap: 6px;
+  }
+  .publicMenuToggle {
     display: grid;
-    grid-template-columns: 1fr auto;
-    padding-top: min(1.2dvh, 12px);
-    gap: 0;
+    margin-left: -10px;
+  }
+  .publicHeader > nav {
+    display: none;
   }
   .publicHeader .logo {
-    width: min(36vw, 18dvh, 170px);
+    width: clamp(84px, min(30.6vw, 15.3dvh), 145px);
+    margin-right: auto;
   }
-  .publicHeader nav {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    margin: 0;
-    justify-content: space-between;
-    font-size: max(13px, 1em);
-  }
-  .publicHeader nav a {
-    padding-block: min(1.1dvh, 10px);
-  }
-  .publicHeader .btn {
-    min-height: clamp(30px, 4.8dvh, 46px);
-    font-size: max(13px, 1em);
+  .publicSite .publicHeader .btn {
+    min-height: clamp(34px, 4.2dvh, 38px);
+    padding-inline: 1.25em;
   }
 }
 @media (max-width: 420px) {
@@ -322,13 +441,14 @@
     --edge: 3vw;
   }
   .home .publicHeader {
-    min-height: 12dvh;
+    min-height: max(36px, 11dvh);
+    font-size: clamp(11px, 1.55vw, 14px);
   }
   .home .logo {
-    width: 25dvh;
+    width: max(76px, 21.25dvh);
   }
-  .home .btn {
-    min-height: 8.5dvh;
+  .home .publicHeader .btn {
+    min-height: max(28px, 7.6dvh);
   }
   #jobs {
     gap: 1vw;

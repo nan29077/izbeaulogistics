@@ -1,3 +1,5 @@
+import PublicMenu from "./PublicMenu";
+
 export const navigation = [
   { path: "/service", label: "서비스 소개" },
   { path: "/guide", label: "이용 방법" },
@@ -75,20 +77,24 @@ export function Logo() {
 }
 
 export function PublicHeader({ landing, path = "/" }) {
+  const menu = (
+    <nav aria-label="서비스 안내">
+      {navigation.map((item) => (
+        <a
+          key={item.path}
+          href={item.path}
+          aria-current={path === item.path ? "page" : undefined}
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  );
   return (
     <header className="publicHeader">
+      <PublicMenu>{menu}</PublicMenu>
       <Logo />
-      <nav aria-label="서비스 안내">
-        {navigation.map((item) => (
-          <a
-            key={item.path}
-            href={item.path}
-            aria-current={path === item.path ? "page" : undefined}
-          >
-            {item.label}
-          </a>
-        ))}
-      </nav>
+      {menu}
       <a href={landing || "/login"} className="btn">
         {landing ? "대시보드" : "로그인"}
       </a>
