@@ -518,7 +518,7 @@ export function Inbound({ data, run, warn }) {
           pendingSku: data.items.some((i) => i.sku === x.sku.trim())
             ? undefined
             : x.sku,
-          qty: x.qty,
+          qty: String(x.qty).replaceAll(",", "").trim(),
         })),
       ].map((x) => ({ ...f, ...x }));
     if (rows.some((r) => !r.item || !Number.isInteger(+r.qty) || +r.qty < 1))
@@ -604,12 +604,10 @@ export function Inbound({ data, run, warn }) {
                 try {
                   const r = await readRows(e.target.files![0]);
                   more(
-                    r
-                      .slice(1)
-                      .map(([sku = "", qty = ""]) => ({
-                        sku: sku.trim(),
-                        qty,
-                      })),
+                    r.slice(1).map(([sku = "", qty = ""]) => ({
+                      sku: sku.trim(),
+                      qty,
+                    })),
                   );
                 } catch (e) {
                   warn(e instanceof Error ? e.message : "양식을 확인하세요");

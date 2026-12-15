@@ -24,12 +24,31 @@ export async function POST(req: NextRequest) {
   if (Number(req.headers.get("content-length")) > 6500000)
     return reply({ error: "파일이 너무 큽니다" }, 413);
   try {
-    const { action, values, request } = await req.json();
+    // 길이 헤더가 없는 분할 전송도 실제 본문 길이로 다시 막는다
+    const body = await req.text();
+    if (body.length > 6500000)
+      return reply({ error: "파일이 너무 큽니다" }, 413);
+    let parsed;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return reply({ error: "요청 형식을 확인하세요" }, 400);
+    }
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      typeof parsed.action !== "string"
+    )
+      return reply({ error: "요청 형식을 확인하세요" }, 400);
+    const { action, values, request } = parsed;
     const result: any = await service(
       req.cookies.get("iz_session")?.value || "",
       action,
-      values,
+      values && typeof values === "object" && !Array.isArray(values)
+        ? values
+        : {},
       request,
+      { remote: tunnel },
     );
     const { cookie, ...rest } = result;
     const response = reply(
@@ -41,6 +60,7 @@ export async function POST(req: NextRequest) {
         sameSite: "strict",
         path: "/",
         httpOnly: true,
+        secure: tunnel,
         maxAge: cookie ? 28800 : 0,
       });
     return response;
