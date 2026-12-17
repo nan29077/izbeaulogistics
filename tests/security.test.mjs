@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { seed } from "../lib/seed.mjs";
-import { auth, identity, dateOrEmpty } from "../lib/auth.mjs";
+import { auth, identity, dateOrEmpty, rightsOf } from "../lib/auth.mjs";
 import { view } from "../lib/service.mjs";
 import { apply } from "../lib/operations.mjs";
 import { Rule } from "../lib/core.mjs";
@@ -68,4 +68,34 @@ test("방송 확보 · 재고 확인 센터와 문서 센터가 같다", () => {
     qty: 1,
   });
   assert.equal(d.center, s.items.find((p) => p.id === "A1").warehouse);
+});
+
+test("권한 · 계정 권한은 정해진 다섯 가지만 받고 순서를 맞춘다", () => {
+  assert.equal(rightsOf("내보내기 조회  변경"), "조회 변경 내보내기");
+  assert.throws(() => rightsOf("조회 전체승인"), Rule);
+  assert.throws(() => rightsOf("조회승인"), Rule);
+});
+
+test("입력 · 예정일·마감 월 형식과 위치 이름 공백을 확인한다", () => {
+  const s = structuredClone(sample);
+  const brand = login(s, "brand-a");
+  const base = { item: "A1", qty: 5, transport: "택배" };
+  assert.throws(
+    () => apply(s, brand, "입고 신청", { ...base, date: "다음 주" }),
+    Rule,
+  );
+  assert.throws(
+    () => apply(s, brand, "입고 신청", { ...base, date: "2026-13-40" }),
+    Rule,
+  );
+  assert.ok(apply(s, brand, "입고 신청", { ...base, date: "2026-12-30" }).id);
+  const admin = login(s, "superadmin");
+  assert.throws(() => apply(s, admin, "가마감", { item: "A1", month: "12월" }), Rule);
+  const place = apply(s, admin, "위치 등록", { to: " Z-99-01 ", center: "1센터" });
+  assert.equal(place.id, "Z-99-01");
+  assert.ok(s.locations.includes("Z-99-01"));
+  assert.throws(
+    () => apply(s, admin, "위치 등록", { to: "Z-99-01", center: "1센터" }),
+    Rule,
+  );
 });
