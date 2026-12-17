@@ -582,6 +582,59 @@ try {
     assert.equal(data.docs.filter((d) => d.external === "OK-1").length, 1);
     assert.equal(data.docs.filter((d) => d.external === "BAD-1").length, 0);
     assert.ok(!JSON.stringify(data).includes("가상, 주소"));
+    // 엑셀 주문 파일도 같은 규칙으로 읽고 반영한다
+    const Excel = (await import("exceljs")).default;
+    const upload = new Excel.Workbook();
+    const orderSheet = upload.addWorksheet("주문");
+    orderSheet.addRow(["화주", "채널", "주문", "행", "옵션", "수량", "결제", "주소", "버전", "셀러", "방송"]);
+    orderSheet.addRow(["A", "시연", "XL-1", "1", "A1", "2", "확인", "가상 엑셀 주소", "1", "", ""]);
+    orderSheet.addRow(["A", "시연", "XL-BAD", "1", "A1", "-1", "확인", "가상", "1", "", ""]);
+    await page.getByLabel("주문 파일").setInputFiles({
+      name: "test.xlsx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: Buffer.from(await upload.xlsx.writeBuffer()),
+    });
+    await page
+      .getByText("반영 가능 1건 · 옵션 확인 0건 · 입력 오류 1건")
+      .waitFor();
+    await page.getByRole("button", { name: "정상 행 반영" }).click();
+    await page
+      .getByText("반영 가능 0건 · 옵션 확인 0건 · 입력 오류 1건")
+      .waitFor();
+    const afterXlsx = await post("조회");
+    assert.equal(afterXlsx.docs.filter((d) => d.external === "XL-1").length, 1);
+    assert.equal(afterXlsx.docs.filter((d) => d.external === "XL-BAD").length, 0);
+    // 엑셀 저장 파일을 내려받아 시트와 행을 확인한다
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "엑셀 저장" }).click(),
+    ]);
+    assert.equal(download.suggestedFilename(), "이즈뷰-물류다.xlsx");
+    const saved = new Excel.Workbook();
+    await saved.xlsx.readFile(await download.path());
+    assert.deepEqual(
+      saved.worksheets.map((x) => x.name),
+      ["업무", "재고", "수불부"],
+    );
+    for (const x of saved.worksheets) assert.ok(x.rowCount > 1, x.name);
+    assert.ok(
+      !saved.worksheets.some((x) =>
+        JSON.stringify(x.getSheetValues()).includes("가상 엑셀 주소"),
+      ),
+    );
+    // 키보드처럼 입력하는 스캐너: 한글 입력 상태 그대로 빠르게 치고 Enter
+    await goto("/operations?menu=" + encodeURIComponent("전체"), ".work");
+    await search.click();
+    await page.keyboard.type("ㅊㄱ-050", { delay: 8 });
+    await page.keyboard.press("Enter");
+    await page
+      .locator('.work button[aria-pressed="true"]', { hasText: "상품·재고" })
+      .waitFor();
+    await search.fill("");
+    await page.keyboard.type("(01)00000000000099(10)NONE", { delay: 4 });
+    await page.keyboard.press("Enter");
+    await page.getByText("미등록 코드입니다").first().waitFor();
     await page.route("**/api", (route) => route.abort());
     await page.reload();
     await page.getByRole("button", { name: "다시 시도" }).waitFor();
@@ -612,7 +665,7 @@ try {
     assert.equal(rows.length, 1);
     assert.equal(rows[0].center, "2센터");
     console.log(
-      "업무 화면 폭, 키보드, 주문 혼합 파일, 조회 복구, 응답 유실 후 단일 신청 확인",
+      "업무 화면 폭, 키보드, 주문 혼합 파일·엑셀 업로드·저장, 스캐너 입력, 조회 복구, 응답 유실 후 단일 신청 확인",
     );
   }
 } finally {

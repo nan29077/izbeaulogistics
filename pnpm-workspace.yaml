@@ -1,2 +1,7 @@
 allowBuilds:
   sharp: false
+# exceljs 4.4.0(최신)의 하위 라이브러리 보안 공지를 해소한다. 앱은 브라우저용 묶음 파일만 쓰지만 설치본도 고친 판으로 맞춘다.
+overrides:
+  unzipper: ^0.12.5
+  uuid: ^11.1.1
+  glob: ^14.0.6

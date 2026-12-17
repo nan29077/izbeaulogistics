@@ -27,7 +27,7 @@ async function control(step) {
 node("scripts/setup.mjs");
 try {
   await control("start");
-  if (process.argv[2] === "walkthrough") node("tests/walkthrough.mjs");
+  if (process.argv[2] === "walkthrough") node("tests/walkthrough.mjs", ...process.argv.slice(3));
   else node("tests/browser.mjs", process.argv[2] || "e2e");
 } finally {
   await control("stop");

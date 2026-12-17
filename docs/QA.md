@@ -47,6 +47,15 @@ pnpm lint, pnpm typecheck 및 pnpm build를 실행했다. 마지막 재고 동�
 - 회귀: `tests/security.test.mjs` 2건 추가, `pnpm test` 65건 통과. lint, typecheck, test:e2e, test:visual(차이 비율 이전과 같음), `node tests/serve.mjs walkthrough` 9개 역할 473곳 문제 0건, build, `node tests/production.mjs`, `node kit/verify.mjs` 통과.
 - 한계: 실제 바코드 스캐너, 실제 외부 연동, 실제 메신저·모바일 기기 표시는 이번에도 확인하지 않았다.
 
+## 후속 보완 · 2026-12-17
+
+- 의존성: exceljs 4.4.0(최신판)의 하위 라이브러리 unzipper·uuid·glob을 `pnpm-workspace.yaml`의 overrides로 고친 판에 고정했다. `pnpm audit` 결과 0건. 앱은 브라우저용 exceljs 묶음 파일로 엑셀을 읽고 쓴다.
+- 엑셀: `pnpm test:e2e`에 엑셀 주문 파일 업로드(정상 1행 반영, 수량 오류 1행 거절)와 ‘엑셀 저장’ 내려받기(업무·재고·수불부 시트와 행, 배송지 원문 미포함) 검사를 추가했다. 내려받기 주소를 클릭 직후 해제하던 것을 4초 뒤로 미뤄 일부 브라우저에서 저장이 취소되지 않게 했다.
+- 휴대폰 화면: `node tests/serve.mjs walkthrough mobile`로 390×844 터치 화면에서 9개 역할의 메뉴·지표·탭(업무 분류 선택 목록)·새 업무·문서 동작 창과 저장 흐름 18단계를 확인했다. 매 화면과 업무 창에서 가로 넘침도 검사한다. 472곳, 문제 0건. 데스크톱 전수 검사도 472곳, 문제 0건이다.
+- 스캐너: 한글 입력 상태에서 찍힌 영문 코드(예: ㅊㄱ-050 → CR-050)를 되돌린다. GTIN-8·12·13·14는 앞자리 0을 채워 대조해 GS1-128 (01) 14자리로 찍어도 EAN-13으로 등록한 상품과 맞는다. 영문 대소문자는 구분하지 않는다. FNC1으로 시작하는 입력과 ]e0 접두어를 지운다. 한글이 들어간 코드는 원문으로도 대조한다. `tests/scan.test.mjs` 5건과 e2e의 키보드형 스캐너 입력(빠른 입력 후 Enter)으로 확인했다.
+- 회귀: `pnpm test` 70건, lint, typecheck, test:e2e, test:visual(차이 비율 이전과 같음), build, `node tests/production.mjs`, `node kit/verify.mjs` 통과.
+- 한계: 실물 스캐너·카메라, 실제 휴대폰 기기의 터치감, 외부 연동은 확인하지 않았다.
+
 ## 기존 32건
 
 |ID|판정|관찰한 결과와 근거|

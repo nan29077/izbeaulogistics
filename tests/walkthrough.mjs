@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { templates } from "../lib/seed.mjs";
 // 격리 검수 서버가 아니면 창을 열고 닫기만 하고 저장하는 업무 흐름은 건너뛴다
 const isolated = !!process.env.IZ_SPACE?.startsWith("qa-");
+// node tests/serve.mjs walkthrough mobile 은 390×844 터치 화면으로 같은 점검을 한다
+const mobile = process.argv[2] === "mobile";
 const base = "http://localhost:3097";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const problems = [],
@@ -19,7 +21,8 @@ const note = (where, what) => {
 async function session(r) {
   const ctx = await browser.newContext({
     baseURL: base,
-    viewport: { width: 1440, height: 900 },
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    ...(mobile ? { isMobile: true, hasTouch: true } : {}),
   });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => note(page.url(), "스크립트 오류 " + e.message));
@@ -50,6 +53,28 @@ async function settle(page) {
     .locator(".busy")
     .waitFor({ state: "detached", timeout: 8000 })
     .catch(() => {});
+  await overflow(page, page.url());
+}
+// 문서 전체나 열린 업무 창이 화면 너비를 넘어 가로로 밀리지 않는지 본다
+async function overflow(page, where) {
+  const wide = await page.evaluate(() => {
+    const out = [];
+    const w = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > w + 1)
+      out.push("문서 " + document.documentElement.scrollWidth + "px");
+    for (const e of document.querySelectorAll(".modal form, .desk, .work"))
+      if (e.getBoundingClientRect().right > w + 1)
+        out.push(e.className + " " + Math.round(e.getBoundingClientRect().right) + "px");
+    return out;
+  });
+  if (wide.length) note(where, "가로 넘침 " + wide.join(", "));
+}
+// 모바일에서는 왼쪽 메뉴가 접혀 있어 메뉴 버튼으로 연다
+async function openMenu(page, name) {
+  const item = page.locator(".shell nav button", { hasText: name }).first();
+  await item.waitFor({ state: "attached" });
+  if (mobile && !(await item.isVisible())) await page.locator(".burger").click();
+  await item.click();
 }
 async function toast(page) {
   const t = page.locator("[role=alert].toast");
@@ -59,6 +84,7 @@ async function toast(page) {
 async function checkModal(page, name) {
   const modal = page.locator(".modal form");
   await modal.waitFor({ timeout: 4000 });
+  await overflow(page, name);
   const labels = await modal.locator("label").evaluateAll((ls) =>
     ls.map((l) => l.firstChild?.textContent?.trim() || ""),
   );
@@ -74,7 +100,8 @@ async function checkModal(page, name) {
 async function explore(r) {
   role = r.id;
   const { ctx, page } = await session(r);
-  const nav = await page.locator(".shell nav button").allInnerTexts();
+  // 모바일에서는 접힌 메뉴라 innerText가 비므로 글자 내용을 읽는다
+  const nav = (await page.locator(".shell nav button").allTextContents()).map((x) => x.trim());
   // 지표 네 개와 확인할 업무
   for (let i = 0; i < 4; i++) {
     await page.goto(r.landing);
@@ -95,7 +122,7 @@ async function explore(r) {
   // 왼쪽 메뉴 전체
   for (const name of nav) {
     await page.goto(r.landing);
-    await page.locator(".shell nav button", { hasText: name }).first().click();
+    await openMenu(page, name);
     await settle(page);
     await page.locator(".desk h1").first().waitFor();
     const msg = await toast(page);
@@ -105,13 +132,14 @@ async function explore(r) {
   // 업무 화면의 탭 전체와 새 업무 창
   await page.goto(r.landing + "?menu=" + encodeURIComponent(nav[1] || nav[0]));
   await page.locator(".work").waitFor();
-  const tabs = await page
-    .locator(".work > .actions")
-    .nth(1)
-    .locator("button")
-    .allInnerTexts();
+  const tabs = (
+    await page.locator(".work .workTabs button").allTextContents()
+  ).map((x) => x.trim());
   for (const tab of tabs) {
-    await page.locator(".work > .actions").nth(1).getByRole("button", { name: tab, exact: true }).click();
+    const button = page.locator(".work .workTabs").getByRole("button", { name: tab, exact: true });
+    // 좁은 화면에서는 탭 버튼 대신 업무 분류 선택 목록을 쓴다
+    if (!mobile) await button.click();
+    else await page.getByLabel("업무 분류 선택").selectOption(tab);
     await settle(page);
     if (tab === "피킹 동선") {
       await page.getByRole("button", { name: "동선 만들기" }).click();
@@ -159,7 +187,10 @@ async function explore(r) {
   await page.goto("/settings/profile");
   await page.locator(".desk h1").first().waitFor();
   await page.goto(r.landing);
-  await page.getByRole("button", { name: "로그아웃" }).click();
+  const out = page.getByRole("button", { name: "로그아웃" });
+  await out.waitFor({ state: "attached" });
+  if (mobile && !(await out.isVisible())) await page.locator(".burger").click();
+  await out.click();
   await page.waitForURL(base + "/login");
   visited.push(role + " 프로필·로그아웃");
   await ctx.close();
@@ -179,6 +210,7 @@ async function create(page, landing, action, fill = {}) {
 async function submit(page, action, fill) {
   const modal = page.locator(".modal form");
   await modal.waitFor();
+  await overflow(page, "처리 " + action);
   for (const [k, v] of Object.entries(fill)) {
     const el = modal.locator(`[name="${k}"]`);
     if ((await el.evaluate((e) => e.tagName)) === "SELECT")

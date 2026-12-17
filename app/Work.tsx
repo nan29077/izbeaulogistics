@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { documentGroups } from "../lib/overview.mjs";
 import { Camera, Labels } from "./Tools";
-import { parseScan } from "../lib/scan.mjs";
+import { parseScan, matchesItem } from "../lib/scan.mjs";
 import { fields, boxFor, pickingLeft } from "../lib/permissions.mjs";
 import { authPrompt, imageFile, readRows } from "./Forms";
 import { ask as askText, notice, useModal } from "./Dialog";
@@ -899,7 +899,8 @@ export default function Work(props) {
       warn("LOT " + read.lot + " · " + read.expiry + " " + read.serial);
     const hits = items.filter(
       (i) =>
-        [i.sku, ...i.barcodes].includes(q) || i.cells.some((c) => c.lot === q),
+        matchesItem(i, q, val.trim()) ||
+        i.cells.some((c) => c.lot === q || c.lot === val.trim()),
     );
     if (hits.length) {
       setSku(hits[0].id);
@@ -993,7 +994,8 @@ export default function Work(props) {
     link.href = URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()]));
     link.download = "이즈뷰-물류다.xlsx";
     link.click();
-    URL.revokeObjectURL(link.href);
+    // 바로 해제하면 일부 브라우저에서 내려받기가 취소된다
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
   };
   const accountsView = (
     <section className="panel">
