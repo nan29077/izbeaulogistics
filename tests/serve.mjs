@@ -14,13 +14,13 @@ process.env.NEXT_TELEMETRY_DISABLED = "1";
 function node(...args) {
   execFileSync(process.execPath, args, { stdio: "inherit", windowsHide: true });
 }
-// 느린 디스크에서 컴파일 중 상태 확인이 1.5초를 넘기면 시작·종료가 한 번 실패할 수 있어 다시 확인한다.
+// 느린 디스크에서 컴파일 중 상태 확인이 1.5초를 넘기면 시작·종료가 실패할 수 있다. 첫 컴파일은 1분 가까이 걸려 넉넉히 다시 확인한다.
 async function control(step) {
   for (let i = 0; ; i++)
     try {
       return node("kit/preview.mjs", step);
     } catch (e) {
-      if (i >= 4) throw e;
+      if (i >= 20) throw e;
       await delay(3000);
     }
 }

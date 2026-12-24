@@ -23,7 +23,7 @@ export async function openPreview(run = start, wait = delay) {
     const pending =
       message.includes("3097 포트 사용자를 확인할 수 없습니다") ||
       (attempt > 0 && message.includes("3097 포트를 다른 프로그램이 사용 중"));
-    if (!pending || attempt >= 8)
+    if (!pending || attempt >= 20)
       throw new Error(message || "미리보기 실행이 중단되었습니다.");
     console.log("서버 응답을 기다리는 중입니다. 3초 후 다시 확인합니다.");
     await wait(3000);

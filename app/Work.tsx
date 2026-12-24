@@ -551,6 +551,7 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
                     await imageFile(e.target.files![0], name === "증빙 추가"),
                   );
                 } catch (e: any) {
+                  attach("");
                   warn(e.message);
                 }
               }}

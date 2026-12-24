@@ -1,0 +1,175 @@
+// 2026-12-24 전체 점검에서 재현한 오류의 회귀 시험
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { seed } from "../lib/seed.mjs";
+import { stock, Rule } from "../lib/core.mjs";
+import { apply } from "../lib/operations.mjs";
+import { auth, identity, dateOrEmpty } from "../lib/auth.mjs";
+import { view } from "../lib/service.mjs";
+import { parseScan } from "../lib/scan.mjs";
+import { decodeText } from "../lib/text.mjs";
+process.env.IZ_TEST = "1";
+const eq = assert.equal;
+const sample = seed();
+const make = () => {
+  const s = structuredClone(sample);
+  const user = (id) => identity(s, auth(s, "시연", { id }, "").cookie);
+  const go = (a, v, id) => apply(s, user(id), a, { item: "A1", ...v });
+  const seen = (id, doc) => view(s, user(id)).docs.find((d) => d.id === doc);
+  return { s, user, go, seen };
+};
+const inbound = (go, qty = 1) => {
+  const { id } = go(
+    "입고 신청",
+    { date: "2027-01-04", qty, transport: "택배" },
+    "brand-a",
+  );
+  go("일정 승인", { id, date: "2027-01-04", worker: "warehouse" }, "logistics");
+  return id;
+};
+
+test("날짜 · 달력에 없는 날짜를 거부한다", () => {
+  assert.throws(() => dateOrEmpty("2027-02-31"), Rule);
+  eq(dateOrEmpty("2028-02-29"), "2028-02-29");
+});
+
+test("스캐너 · GS1 말일 표기와 제조일이 섞인 코드를 읽는다", () => {
+  const r = parseScan("(01)00000000000050(11)270601(17)280200(10)L9");
+  eq(r.expiry, "2028-02-29");
+  eq(r.lot, "L9");
+  eq(parseScan("010000000000005011270601172709301" + "0L7").lot, "L7");
+});
+
+test("입고 · 검수 취소한 일련번호를 다시 검수하고 중복은 막는다", () => {
+  const { s, go } = make();
+  s.items[0].barcodes.push("00000000000050");
+  const scan = { scan: "0000050", singles: 1, serial: "S1" };
+  const id = inbound(go);
+  go("입고 검수", { id, ...scan }, "warehouse");
+  go("검수 취소", { id, note: "오검수" }, "warehouse");
+  go("입고 검수", { id, ...scan }, "warehouse");
+  const other = inbound(go, 2);
+  assert.throws(() => go("입고 검수", { id: other, ...scan }, "warehouse"), /중복/);
+  assert.throws(
+    () => go("입고 검수", { id: other, scan: "(01)00000000000050(17)271350", singles: 1 }, "warehouse"),
+    /날짜/,
+  );
+});
+
+test("수불 · 조정 유형과 반품 판정에 입고·인계 사유를 넣을 수 없다", () => {
+  const { go } = make();
+  const v = { from: "A-03-02", lot: "L01", qty: 1, note: "시험" };
+  assert.throws(() => go("조정 요청", { ...v, type: "인계" }, "logistics"), /유형/);
+  const { id } = go("긴급 접수", { qty: 2 }, "logistics");
+  assert.throws(
+    () => go("판정", { id, good: 1, to: "A-03-02", decision: "입고" }, "warehouse"),
+    /판정/,
+  );
+});
+
+test("승인 · 잘못된 조정·실사·발주 기안을 사유와 함께 반려한다", () => {
+  const { s, go, seen } = make();
+  const before = stock(s, s.items[0]).onHand;
+  const v = { from: "A-03-02", lot: "L01", qty: 1, note: "시험", type: "감소" };
+  const { id } = go("조정 요청", v, "logistics");
+  assert.throws(() => go("승인 반려", { id }, "superadmin"), Rule);
+  assert.throws(() => go("승인 반려", { id, note: "x" }, "warehouse"), Rule);
+  go("승인 반려", { id, note: "수량 재확인" }, "superadmin");
+  eq(seen("superadmin", id).state, "반려");
+  assert.throws(() => go("승인", { id, note: "x" }, "superadmin"), Rule);
+  eq(stock(s, s.items[0]).onHand, before);
+  const po = go("발주 기안", { qty: 24, date: "2027-01-10" }, "purchasing");
+  eq(go("승인 반려", { id: po.id, note: "보류" }, "purchasing").state, "반려");
+});
+
+test("요청 · 브랜드의 직원·실사 요청을 물류관리자가 회신하고 종료한다", () => {
+  const { go, seen } = make();
+  for (const kind of ["직원 요청", "실사 요청"]) {
+    const { id } = go(kind, { note: "확인 부탁드립니다" }, "brand-a");
+    assert.deepEqual(seen("logistics", id).actions, ["요청 처리"]);
+    assert.deepEqual(seen("brand-a", id).actions, []);
+    go("요청 처리", { id, note: "처리했습니다" }, "logistics");
+    const mine = seen("brand-a", id);
+    eq(mine.state, "완료");
+    eq(mine.history.at(-1).note, "처리했습니다");
+  }
+});
+
+test("개인정보 · 브랜드가 보는 처리 이력에 직원 계정이 없다", () => {
+  const { go, seen, user } = make();
+  const id = inbound(go);
+  assert.deepEqual(
+    seen("brand-a", id).history.map((h) => h.by),
+    [user("brand-a").id, "담당자"],
+  );
+  eq(seen("logistics", id).history.at(-1).by, "logistics");
+});
+
+test("센터 · 2센터 관리자의 긴급 접수는 2센터와 2센터 작업자로 등록한다", () => {
+  const { s, go, seen } = make();
+  s.users.find((u) => u.id === "logistics").grants[0].warehouse = "2센터";
+  const d = go("긴급 접수", { qty: 1 }, "logistics");
+  eq(d.center, "2센터");
+  const g = s.users.find((u) => u.id === d.worker).grants[0];
+  eq(g.warehouse, "2센터");
+  assert.ok(seen("logistics", d.id));
+});
+
+test("주문 · 일부 인계 후 취소해도 인계 수량은 반품받는다", () => {
+  const { s, go, seen } = make();
+  const { id } = go(
+    "주문 수집",
+    { external: "PART-1", qty: 5, address: "시연" },
+    "logistics",
+  );
+  const own = { id, scan: "0000050", lot: "L01", qty: 2 };
+  go("피킹", { ...own, from: "A-03-02", basket: "1" }, "warehouse");
+  go("포장", { ...own, tracking: "PART-T1" }, "warehouse");
+  assert.ok(!seen("cs", id).actions.includes("반품 접수"));
+  const box = s.boxes.find((b) => b.doc === id);
+  go("인계", { id, box: box.id, tracking: "PART-T1" }, "warehouse");
+  eq(go("취소", { id, note: "잔량 취소" }, "cs").state, "취소 완료");
+  const back = { id, tracking: "PART-R1" };
+  assert.throws(() => go("반품 접수", { ...back, qty: 3 }, "cs"), /초과/);
+  eq(go("반품 접수", { ...back, qty: 2 }, "cs").state, "회수 요청");
+});
+
+test("주문 · 꺼내지 않은 주문은 주소 변경 후 바로 피킹할 수 있다", () => {
+  const { go, seen } = make();
+  eq(go("주소 변경", { id: "O-083", address: "새 배송지" }, "cs").state, "예약");
+  assert.ok(seen("warehouse", "O-083").actions.includes("피킹"));
+});
+
+test("상담 · 판매처가 환불을 거절하면 재발송으로 이어 갈 수 있다", () => {
+  const { go } = make();
+  const { id } = go(
+    "상담 생성",
+    { parent: "O-080", title: "파손", qty: 1, channel: "톡톡" },
+    "cs",
+  );
+  go("환불 요청", { id }, "cs");
+  assert.throws(() => go("재발송", { id, qty: 1 }, "cs"), Rule);
+  go("환불 결과", { id, refundStatus: "거절", note: "기간 경과" }, "cs");
+  assert.ok(go("재발송", { id, qty: 1 }, "cs").reship);
+});
+
+test("계약 · 없는 허용 업무 이름을 막고 새 상품은 계약 센터에 둔다", () => {
+  const { go } = make();
+  assert.throws(
+    () => go("계약 조건", { brand: "A", centers: "1센터", contractActions: "입고신청" }, "superadmin"),
+    /입고신청/,
+  );
+  go("계약 조건", { brand: "C", centers: "2센터" }, "superadmin");
+  const p = go(
+    "상품 등록",
+    { brand: "C", owner: "위탁", name: "새 상품", sku: "C-1", barcode: "1", pack: 1 },
+    "superadmin",
+  );
+  eq(p.warehouse, "2센터");
+});
+
+test("파일 · 한국어 엑셀 CSV(EUC-KR)와 UTF-8을 모두 읽는다", () => {
+  const euc = Uint8Array.from([0xc1, 0xd6, 0xb9, 0xae]);
+  eq(decodeText(euc), "주문");
+  eq(decodeText(new TextEncoder().encode("\ufeff주문")), "주문");
+});

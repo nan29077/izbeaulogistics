@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { Avatar, values } from "./Client";
 import { ask, confirmBox, useModal } from "./Dialog";
 import { share as publicCard } from "./share";
+import { decodeText } from "../lib/text.mjs";
 export const imageFile = (f: File, video = false) =>
   new Promise<string>((ok, no) => {
     if (
@@ -473,6 +474,7 @@ export function Profile({ data, run, warn }) {
   );
 }
 export async function readRows(file: File) {
+  if (!file) throw Error("파일을 선택하세요");
   if (file.size > 3000000) throw Error("3MB 이하 파일을 선택하세요");
   if (/\.xlsx$/i.test(file.name)) {
     const Excel = await import("exceljs");
@@ -487,7 +489,7 @@ export async function readRows(file: File) {
     return rows;
   }
   const csv = await import("papaparse");
-  const result = csv.default.parse(await file.text(), {
+  const result = csv.default.parse(decodeText(await file.arrayBuffer()), {
     skipEmptyLines: "greedy",
   });
   if (result.errors.length) throw Error("CSV 구분자와 따옴표를 확인하세요");
@@ -688,6 +690,8 @@ export function Inbound({ data, run, warn }) {
                 try {
                   attach(await imageFile(e.target.files![0]));
                 } catch (e: any) {
+                  // 잘못된 파일로 바꾸면 이전 첨부가 남지 않게 비운다
+                  attach("");
                   warn(e.message);
                 }
               }}
