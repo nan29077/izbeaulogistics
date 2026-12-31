@@ -184,6 +184,99 @@ test("자동 요율 · 보관료 일별 점유 누적은 하루 한 번", () => 
   );
 });
 
+// 수불 시각을 옮기고 그날 재고를 바꿔 앱이 꺼져 있던 기간을 만든다
+const past = (s, at) => s.moves.forEach((m) => (m.at = at));
+const later = (s, at, qty) =>
+  s.moves.push({
+    ...s.moves.find((m) => m.item === "A1" && m.reason === "적치"),
+    id: "M-" + at,
+    qty,
+    from: "A-03-02",
+    to: "",
+    at,
+  });
+
+test("보관료 · 꺼져 있던 날은 그날 0시 재고로 한 번만 채운다", () => {
+  const { s } = make();
+  // 한국 시각 12월 10일 09시에 입고, 12일 23시 30분에 60개 반출
+  past(s, "2026-12-10T00:00:00.000Z");
+  accrueStorage(s, "2026-12-11");
+  later(s, "2026-12-12T14:30:00.000Z", 60);
+  accrueStorage(s, "2026-12-15");
+  accrueStorage(s, "2026-12-15");
+  accrueStorage(s, "2026-12-16");
+  const d = s.docs.find((x) => x.id === "ST-A-C-2026-12");
+  assert.deepEqual(
+    d.days.map((x) => [x.date.slice(8), x.units]),
+    [["11", 660], ["12", 660], ["13", 600], ["14", 600], ["15", 600], ["16", 600]],
+  );
+  eq(d.total, 660 * 2 + 600 * 4);
+  eq(d.qty, d.total);
+  const filled = d.history.filter((h) => h.action === "보관료 보충");
+  eq(filled.length, 1);
+  assert.match(filled[0].note, /2026-12-12 ~ 2026-12-14 중 3일 · 1,860원/);
+  const own = s.docs.find((x) => x.id === "ST-A-P-2026-12");
+  eq(own.days.length, 6, "자사 재고도 따로 채운다");
+});
+
+test("보관료 · 확인 표시가 없는 기존 원장도 빠진 날만 채운다", () => {
+  const { s } = make();
+  past(s, "2026-12-10T00:00:00.000Z");
+  for (const date of ["2026-12-11", "2026-12-12", "2026-12-14"])
+    accrueStorage(s, date);
+  // 이 기능이 생기기 전 원장: 13일이 비고 확인 표시가 없다
+  for (const d of s.docs.filter((x) => x.auto === "storageRate")) {
+    const gone = d.days.find((x) => x.date === "2026-12-13");
+    d.days = d.days.filter((x) => x !== gone);
+    d.qty -= gone.units;
+    d.total -= gone.units;
+  }
+  for (const b of s.brands) delete b.storageFilled;
+  accrueStorage(s, "2026-12-14");
+  const d = s.docs.find((x) => x.id === "ST-A-C-2026-12");
+  assert.deepEqual(
+    d.days.map((x) => x.date.slice(8)),
+    ["11", "12", "13", "14"],
+  );
+  eq(d.total, 660 * 4);
+});
+
+test("보관료 · 가마감한 달은 다음 열린 달로 넘긴다", () => {
+  const { s, go, bill } = make();
+  past(s, "2026-11-27T00:00:00.000Z");
+  accrueStorage(s, "2026-11-28");
+  const closed = go("가마감", { month: "2026-11" }, bill);
+  const amount = closed.amount.total;
+  accrueStorage(s, "2026-12-02");
+  eq(s.docs.find((x) => x.id === "ST-A-C-2026-11").days.length, 1);
+  eq(closed.amount.total, amount, "마감 금액은 그대로");
+  assert.deepEqual(
+    s.docs.find((x) => x.id === "ST-A-C-2026-12").days.map((x) => x.date),
+    ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"],
+  );
+});
+
+test("보관료 · 단가 0원이던 날은 나중에 지난 요율을 등록해도 청구하지 않는다", () => {
+  const { s, go, bill } = make();
+  past(s, "2026-12-01T00:00:00.000Z");
+  const brand = s.brands[0];
+  brand.rates[0].storageRate = 0;
+  accrueStorage(s, "2026-12-03");
+  const add = (date, at, storageRate) =>
+    (go("요율 등록", { date, storageRate }, bill).at = at);
+  add("2026-12-02", "2026-12-05T01:00:00.000Z", 2);
+  const dates = () =>
+    s.docs
+      .find((x) => x.id === "ST-A-C-2026-12")
+      .days.map((x) => [x.date.slice(8), x.price]);
+  accrueStorage(s, "2026-12-07");
+  assert.deepEqual(dates(), [["05", 2], ["06", 2], ["07", 2]]);
+  // 확인 표시가 없던 원장이어도 결과가 같다
+  delete brand.storageFilled;
+  accrueStorage(s, "2026-12-08");
+  assert.deepEqual(dates(), [["05", 2], ["06", 2], ["07", 2], ["08", 2]]);
+});
+
 test("자동 요율 · 소급 요율은 미청구분 재계산, 청구분은 정정 항목", () => {
   const { s, go, w, a, bill, fees } = make();
   put(go, w, a, 24);
