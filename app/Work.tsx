@@ -284,6 +284,7 @@ const names = {
   "보류 해제": { address: "새 배송지 (바꿀 때만)" },
   "계약 조건": { end: "계약 종료일 (비우면 유지)" },
 };
+const count = (n) => (typeof n === "number" ? n.toLocaleString("ko-KR") : n);
 function Fields({ row }) {
   return (
     <dl>
@@ -340,7 +341,13 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     data.items[0];
   const boxes = data.boxes.filter((b) => b.doc === doc?.id && boxFor(name, b));
   const c = p?.cells.find(
-    (x) => !x.hold && x.center && (!doc?.center || x.center === doc.center),
+    (x) =>
+      !x.hold &&
+      x.center &&
+      (!doc?.center || x.center === doc.center) &&
+      // 담당 구역이 정해진 작업자에게는 꺼낼 수 있는 선반을 먼저 채운다
+      (!data.me.zones?.length ||
+        data.me.zones.includes(data.places[x.location]?.zone)),
   );
   const lot = doc?.picked?.[0]?.lot;
   const picked = doc?.picked?.reduce(
@@ -373,7 +380,10 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     from: c?.location,
     to:
       data.locations.find(
-        (l) => data.places[l]?.center === (doc?.dest || doc?.center || "1센터"),
+        (l) =>
+          data.places[l]?.center === (doc?.dest || doc?.center || "1센터") &&
+          (!data.me.zones?.length ||
+            data.me.zones.includes(data.places[l].zone)),
       ) || "A-03-02",
     center:
       name === "센터 이송"
@@ -482,9 +492,9 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
         )}
         {doc?.kind === "주문" && (
           <p className="workProgress">
-            주문 {doc.qty}개 · 피킹 중{" "}
-            {doc.picked.reduce((n, x) => n + x.qty, 0)}개 · 인계 {doc.handed}개
-            · 남은 예약 {doc.remaining}개
+            주문 {count(doc.qty)}개 · 피킹 중{" "}
+            {count(doc.picked.reduce((n, x) => n + x.qty, 0))}개 · 인계{" "}
+            {count(doc.handed)}개 · 남은 예약 {count(doc.remaining)}개
           </p>
         )}
         {doc?.mergedBox && ["주소 변경", "재개봉", "취소"].includes(name) && (
@@ -976,7 +986,7 @@ export default function Work(props) {
           x.external ||
           x.name ||
           items.find((i) => i.id === x.item)?.name}
-        　{x.qty || x.expected || ""}
+        　{count(x.qty || x.expected || "")}
       </span>
       <em>{x.state || x.billing}</em>
     </button>
@@ -1022,9 +1032,22 @@ export default function Work(props) {
       sheet.addRow(keys.map((k) => labels[k]));
       for (const row of rows)
         sheet.addRow(
-          keys.map(
-            (k) => row[k] ?? (k === "total" ? row.amount?.total : "") ?? "",
-          ),
+          keys.map((k) => {
+            const v = row[k] ?? (k === "total" ? row.amount?.total : "") ?? "";
+            const goods = k === "item" && items.find((i) => i.id === v);
+            // 화면과 같은 이름·한국 시각으로 저장한다
+            return goods
+              ? goods.name + " / " + goods.sku
+              : k === "brand"
+                ? brandName(v)
+                : typeof v === "boolean"
+                  ? v
+                    ? "예"
+                    : "아니요"
+                  : typeof v === "number"
+                    ? v
+                    : stamp(v);
+          }),
         );
     }
     const link = document.createElement("a");
@@ -1376,7 +1399,7 @@ export default function Work(props) {
                           className="line"
                           onClick={() => open("상세", m.doc)}
                         >
-                          {m.doc} · {m.reason} · {m.qty}개 · {m.lot} ·{" "}
+                          {m.doc} · {m.reason} · {count(m.qty)}개 · {m.lot} ·{" "}
                           {stamp(m.at)}
                         </button>
                       ))}
@@ -1694,7 +1717,7 @@ export default function Work(props) {
                     </small>
                   )}
                   <p>
-                    {x.lot} {x.qty}개 ·{" "}
+                    {x.lot} {count(x.qty)}개 ·{" "}
                     {x.hold ? "보류" : x.qty ? "보관" : "빈 칸"}
                   </p>
                   {x.expiry}
@@ -1754,7 +1777,7 @@ export default function Work(props) {
               key={m.id}
               onClick={() => open("상세", m.doc)}
             >
-              {m.reason} · {m.qty}개 · {m.from || "외부"} →{" "}
+              {m.reason} · {count(m.qty)}개 · {m.from || "외부"} →{" "}
               {m.to || "외부"} · {m.doc} · {m.lot}
             </button>
           ))}
@@ -1817,8 +1840,8 @@ export default function Work(props) {
               </p>
               {items.map((i) => (
                 <p key={i.id}>
-                  {i.name} · {i.owner} / 현재 보유 {i.onHand}개 · 판매 가능{" "}
-                  {i.available}개 · 부족 {i.shortage}개
+                  {i.name} · {i.owner} / 현재 보유 {count(i.onHand)}개 · 판매 가능{" "}
+                  {count(i.available)}개 · 부족 {count(i.shortage)}개
                 </p>
               ))}
               {(me.admin || me.template === "billing") && (

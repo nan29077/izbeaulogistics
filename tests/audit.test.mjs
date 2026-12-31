@@ -9,6 +9,7 @@ import { view } from "../lib/service.mjs";
 import { parseScan } from "../lib/scan.mjs";
 import { decodeText } from "../lib/text.mjs";
 import { wave } from "../lib/advanced.mjs";
+import { can } from "../lib/permissions.mjs";
 import { init, transaction } from "../lib/db.mjs";
 process.env.IZ_TEST = "1";
 const eq = assert.equal;
@@ -295,4 +296,100 @@ test("DB · 연결이 끊겨도 서버가 종료되지 않고 다시 연결한�
     transaction((_, c) => c.query("select pg_terminate_backend(pg_backend_pid())"), false),
   );
   eq(await transaction((s) => s.items.length, false), 3);
+});
+
+// 2026-12-31 재점검에서 재현한 오류
+test("주문 · 일부를 인계한 주문은 새 버전으로 전체 수량을 다시 예약하지 않는다", () => {
+  const { s, go } = make();
+  const v = { external: "DUP-1", line: "1", channel: "자사몰", qty: 10, paid: "확인", address: "가상 주소", gift: "거울", deadline: "2027-01-04T10:00" };
+  const o = go("주문 수집", v, "logistics");
+  const box = (tracking, qty) => {
+    go("피킹", { id: o.id, scan: "0000050", lot: "L01", qty, from: "A-03-02", basket: "1" }, "warehouse");
+    go("포장", { id: o.id, scan: "0000050", lot: "L01", qty, tracking, confirmPack: "확인" }, "warehouse");
+    return s.boxes.at(-1).id;
+  };
+  go("인계", { id: o.id, box: box("D-1", 4), tracking: "D-1" }, "warehouse");
+  box("D-2", 6);
+  go("주소 변경", { id: o.id, address: "새 가상 주소" }, "logistics");
+  go("회수 확인", { id: o.id, to: "A-03-02" }, "logistics");
+  eq(o.state, "예약");
+  eq(o.remaining, 6);
+  assert.throws(() => go("주문 수집", { ...v, version: 2 }, "logistics"), /일부를 인계/);
+  eq(o.remaining, 6);
+});
+
+test("주문 · 변경 파일에 없는 사은품·마감 지시는 유지한다", () => {
+  const { go } = make();
+  const v = { external: "KEEP-1", line: "1", channel: "자사몰", qty: 2, paid: "확인", address: "가상 주소" };
+  go("주문 수집", { ...v, gift: "거울", deadline: "2027-01-04T10:00" }, "logistics");
+  const o = go("주문 수집", { ...v, qty: 3, version: 2 }, "logistics");
+  eq(o.qty, 3);
+  eq(o.gift, "거울");
+  eq(o.deadline, "2027-01-04T10:00");
+  eq(go("주문 수집", { ...v, qty: 3, version: 3, gift: "" }, "logistics").gift, "");
+});
+
+test("재고 · 판매 가능 수량이 없어도 리콜 재고를 폐기할 수 있다", () => {
+  const { s, go } = make();
+  go("리콜", { lot: "L01", note: "회수" }, "logistics");
+  eq(stock(s, s.items[0]).available, 0);
+  const before = stock(s, s.items[0]).onHand;
+  const d = go("조정 요청", { from: "B-02-01", lot: "L01", type: "폐기", qty: 12, note: "리콜 폐기" }, "logistics");
+  go("승인", { id: d.id, note: "확인" }, "superadmin");
+  eq(stock(s, s.items[0]).onHand, before - 12);
+});
+
+test("취소 · 전량 반품된 주문은 닫히고, 오지 않은 반품은 인계 완료로 돌아간다", () => {
+  const { s, go } = make();
+  const o = s.docs.find((d) => d.id === "O-081");
+  const back = () => go("반품 접수", { id: o.id, qty: 2, tracking: "B" }, "logistics");
+  go("취소", { id: o.id, note: "고객 취소" }, "logistics");
+  eq(o.state, "반품 요청");
+  go("회수 종료", { id: back().id, note: "미발송" }, "logistics");
+  eq(o.state, "인계 완료");
+  go("취소", { id: o.id, note: "다시 취소" }, "logistics");
+  const r = back();
+  go("반품 도착", { id: r.id, qty: 2, lot: "L01" }, "logistics");
+  eq(o.state, "반품 요청");
+  go("판정", { id: r.id, good: 2, to: "A-03-02" }, "logistics");
+  eq(o.state, "취소 완료");
+});
+
+test("담당 · CS 담당이 바뀌면 다른 CS가 상담을 이어받는다", () => {
+  const { s, user } = make();
+  const admin = user("superadmin");
+  const confirm = s.users.find((x) => x.id === "superadmin").name;
+  const cs = s.users.find((x) => x.id === "cs");
+  const other = s.users.find((x) => x.id === "staff-6");
+  other.grants = structuredClone(cs.grants);
+  const c = s.docs.find((d) => d.id === "CS-081");
+  auth(s, "권한 변경", { ...cs.grants[0], id: "cs", email: cs.email, template: "billing", confirm }, "", admin);
+  eq(c.agent, "staff-6");
+  auth(s, "정지", { id: "staff-6", confirm }, "", admin);
+  eq(c.agent, "superadmin", "맡을 CS가 없으면 관리자");
+});
+
+test("권한 · 승인 권한이 없는 CS도 승인을 요청할 수 있다", () => {
+  const { user } = make();
+  const u = { ...user("cs"), rights: "조회 등록 변경" };
+  eq(can(u, "승인 요청"), true);
+  eq(can({ ...user("logistics"), rights: "조회 등록 변경" }, "승인"), false);
+});
+
+test("일정 승인 · 작업자를 비우면 입고 센터의 작업자를 배정한다", () => {
+  const { go } = make();
+  const d = go("입고 신청", { date: "2027-01-04", qty: 1, transport: "택배", center: "2센터" }, "brand-a");
+  go("일정 승인", { id: d.id, date: "2027-01-04" }, "superadmin");
+  eq(d.worker, "staff-1");
+});
+
+test("세트 · 선조립 세트는 구성품 중 가장 빠른 소비기한을 따른다", () => {
+  const { s, go } = make();
+  s.items.push({ ...structuredClone(s.items[0]), id: "SET", sku: "SET-1", name: "세트", barcodes: ["777"], safety: 0 });
+  s.items.push({ ...structuredClone(s.items[0]), id: "P2", sku: "P-2", name: "구성품", barcodes: ["888"], safety: 0 });
+  s.moves.push({ ...s.moves.find((m) => m.reason === "적치"), id: "M-P2", item: "P2", qty: 10, from: "", to: "A-03-02", lot: "X1", expiry: "2027-03-31" });
+  go("세트 작업", { item: "SET", parts: "P-2*2", method: "선조립", qty: 3, to: "A-03-02" }, "logistics");
+  const cell = stock(s, s.items.find((p) => p.id === "SET")).cells[0];
+  eq(cell.qty, 3);
+  eq(cell.expiry, "2027-03-31");
 });

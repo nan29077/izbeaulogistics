@@ -623,6 +623,10 @@ try {
         JSON.stringify(x.getSheetValues()).includes("가상 엑셀 주소"),
       ),
     );
+    // 시각은 화면과 같은 한국 시각으로, 상품은 내부 번호 대신 이름으로 저장한다
+    const cells = JSON.stringify(saved.worksheets.map((x) => x.getSheetValues()));
+    assert.ok(!/\d{4}-\d{2}-\d{2}T[\d:.]+Z/.test(cells));
+    assert.ok(cells.includes("수분크림 50mL / CR-050"));
     // 키보드처럼 입력하는 스캐너: 한글 입력 상태 그대로 빠르게 치고 Enter
     await goto("/operations?menu=" + encodeURIComponent("전체"), ".work");
     await search.click();
