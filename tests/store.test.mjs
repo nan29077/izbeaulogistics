@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { seed } from "../lib/seed.mjs";
 import { stock, forecast, charge } from "../lib/core.mjs";
 import { connect, init, migrate, transaction } from "../lib/db.mjs";
-import { totals, names } from "../lib/store.mjs";
+import { totals, names, fileBody } from "../lib/store.mjs";
 import { auth, identity } from "../lib/auth.mjs";
 import { apply } from "../lib/operations.mjs";
 import { readFileSync } from "node:fs";
@@ -148,4 +148,27 @@ test("분리 · 바뀐 행만 반영하고 원장 수정·삭제와 잘못된 �
     /check/,
   );
   await transaction((s) => eq(stock(s, s.items[0]).reserved, 182), false, id);
+});
+
+test("증빙 · 원본을 빼고 읽어 처리해도 사진은 그대로 남고 덮어쓰지 못한다", async () => {
+  const id = "qa-" + randomUUID();
+  await init(seed(), id);
+  const file = { id: "IMG-1", doc: "O-083", data: "data:image/webp;base64,AAAA", end: 9e15 };
+  await transaction((s) => void s.files.push(file), true, id);
+  await transaction(
+    async (s, c) => {
+      assert.deepEqual(s.files, [{ id: "IMG-1", doc: "O-083", end: 9e15 }]);
+      eq(await fileBody(c, id, "IMG-1"), file.data);
+      s.files.push({ ...file, id: "IMG-2" });
+    },
+    true,
+    id,
+    true,
+  );
+  await assert.rejects(
+    transaction((s) => void (s.files[0].box = "P-1"), true, id, true),
+    /원본 없이/,
+  );
+  await transaction((s) => void s.files.shift(), true, id, true);
+  assert.deepEqual(await transaction((s) => s.files, false, id), [{ ...file, id: "IMG-2" }]);
 });

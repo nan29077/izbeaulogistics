@@ -618,6 +618,26 @@ try {
       buffer: Buffer.from("broken"),
     });
     await page.getByText("엑셀 파일을 열 수 없습니다").waitFor();
+    // 긴 목록은 100건씩 보여 주고 인쇄할 때는 전체를 펼친다
+    const many = await ctx.newPage();
+    await many.route("**/api", async (route) => {
+      if (!/"조회"/.test(route.request().postData() || "")) return route.continue();
+      const res = await route.fetch();
+      const body = await res.json();
+      const one = body.docs.find((d) => d.kind === "주문");
+      for (let i = 0; i < 150; i++) body.docs.push({ ...one, id: "많음-" + i });
+      await route.fulfill({ response: res, json: body });
+    });
+    await many.goto(page.url());
+    const more = many.getByRole("button", { name: /^더 보기/ });
+    await more.waitFor();
+    assert.equal(await many.locator(".documentRow").count(), 100);
+    await many.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    assert.ok((await many.locator(".documentRow").count()) > 150);
+    await many.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    await more.click();
+    assert.ok((await many.locator(".documentRow").count()) > 150);
+    await many.close();
     const afterXlsx = await post("조회");
     assert.equal(afterXlsx.docs.filter((d) => d.external === "XL-1").length, 1);
     assert.equal(afterXlsx.docs.filter((d) => d.external === "XL-BAD").length, 0);

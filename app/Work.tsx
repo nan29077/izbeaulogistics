@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useState, useRef, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { documentGroups } from "../lib/overview.mjs";
 import { Camera, Labels } from "./Tools";
 import { parseScan, matchesItem } from "../lib/scan.mjs";
@@ -294,6 +295,30 @@ const nameOf = (data, k, v) => {
   return v;
 };
 const Names = createContext<any>(null);
+// 긴 목록은 100건씩 그려 검색과 스캔이 멈추지 않게 한다. 인쇄할 때는 전체를 펼친다
+function Rows({ list, line }) {
+  const [shown, show] = useState(100);
+  useEffect(() => {
+    const all = () => flushSync(() => show(Infinity)),
+      back = () => show(100);
+    window.addEventListener("beforeprint", all);
+    window.addEventListener("afterprint", back);
+    return () => {
+      window.removeEventListener("beforeprint", all);
+      window.removeEventListener("afterprint", back);
+    };
+  }, []);
+  return (
+    <>
+      {list.slice(0, shown).map(line)}
+      {list.length > shown && (
+        <button className="soft more" onClick={() => show(shown + 100)}>
+          더 보기 · {count(shown)} / {count(list.length)}건
+        </button>
+      )}
+    </>
+  );
+}
 function Fields({ row }) {
   const data = useContext(Names);
   return (
@@ -1010,11 +1035,18 @@ function Desk(props) {
   );
   const brandName = (x) => brands.find((b) => b.id === x)?.name || x;
   const events = (arr) =>
-    !arr.length ? <p className="empty">내역이 없습니다.</p> : arr.map((x, i) => (
-      <section className="panel" key={i}>
-        <Fields row={x} />
-      </section>
-    ));
+    !arr.length ? (
+      <p className="empty">내역이 없습니다.</p>
+    ) : (
+      <Rows
+        list={arr}
+        line={(x, i) => (
+          <section className="panel" key={i}>
+            <Fields row={x} />
+          </section>
+        )}
+      />
+    );
   const stockMoves = moves.filter((m) => m.item === p?.id),
     sel = filtered.filter(
       (x) =>
@@ -1372,7 +1404,7 @@ function Desk(props) {
           <h2>
             {stage.label} · {filtered.length}건
           </h2>
-          {filtered.map(line)}
+          <Rows list={filtered} line={line} />
           {!filtered.length && <p>조건에 맞는 문서가 없습니다.</p>}
         </section>
       ) : listData ? (
@@ -1404,10 +1436,11 @@ function Desk(props) {
                           보유 {p.onHand} − 보류 {p.held} − 주문 예약{" "}
                           {p.reserved} − 행사 {p.live} − 안전재고 {p.safety}
                         </p>
-                        {events(holds.filter((h) => h.item === p.id))}
+                        {events(holds.filter((h) => h.item === p.id).toReversed())}
                       </>
                     )}
-                    {moves
+                    <Rows
+                      list={moves
                       .filter((m) => m.item === p.id)
                       .filter((x) =>
                         id === "0"
@@ -1416,7 +1449,8 @@ function Desk(props) {
                             ? x.reason === "인계"
                             : true,
                       )
-                      .map((m) => (
+                      .toReversed()}
+                      line={(m) => (
                         <button
                           key={m.id}
                           className="line"
@@ -1425,7 +1459,8 @@ function Desk(props) {
                           {m.doc} · {m.reason} · {count(m.qty)}개 · {m.lot} ·{" "}
                           {stamp(m.at)}
                         </button>
-                      ))}
+                      )}
+                    />
                   </details>
                 ))}
               {!items.some((i) => matches(i)) && (
@@ -1433,7 +1468,7 @@ function Desk(props) {
               )}
             </>
           ) : listData.list.some((x) => matches(x)) ? (
-            listData.list.filter((x) => matches(x)).map(line)
+            <Rows list={listData.list.filter((x) => matches(x))} line={line} />
           ) : (
             <p>조건에 맞는 내역이 없습니다.</p>
           )}
@@ -1793,18 +1828,21 @@ function Desk(props) {
               )}
             </form>
           )}
-          <h2>재고 수불부</h2>
-          {stockMoves.map((m) => (
-            <button
-              className="line"
-              key={m.id}
-              onClick={() => open("상세", m.doc)}
-            >
-              {m.reason} · {count(m.qty)}개 · {m.from || "외부"} →{" "}
-              {m.to || "외부"} · {m.doc} · {m.lot}
-            </button>
-          ))}
-          {events(holds.filter((h) => h.item === sku))}
+          <h2>재고 수불부 · 최근 순</h2>
+          <Rows
+            list={stockMoves.toReversed()}
+            line={(m) => (
+              <button
+                className="line"
+                key={m.id}
+                onClick={() => open("상세", m.doc)}
+              >
+                {m.reason} · {count(m.qty)}개 · {m.from || "외부"} →{" "}
+                {m.to || "외부"} · {m.doc} · {m.lot}
+              </button>
+            )}
+          />
+          {events(holds.filter((h) => h.item === sku).toReversed())}
         </>
       ) : ["업무 비서", "보고서", "손익 분석"].includes(work) ? (
         <section className="panel">
@@ -1852,7 +1890,10 @@ function Desk(props) {
                 답변 초안　주문과 상자별 포장 기록을 확인한 후 처리 일정을
                 안내드리겠습니다.
               </p>
-              {filtered.filter((x) => x.kind === "상담").map(line)}
+              <Rows
+                list={filtered.filter((x) => x.kind === "상담")}
+                line={line}
+              />
             </>
           ) : (
             <>
@@ -1877,7 +1918,7 @@ function Desk(props) {
                   원
                 </p>
               )}
-              {filtered.map(line)}
+              <Rows list={filtered} line={line} />
             </>
           )}
         </section>
@@ -1886,7 +1927,7 @@ function Desk(props) {
           <h2>
             {work} · {sel.length}건
           </h2>
-          {sel.map(line)}
+          <Rows list={sel} line={line} />
           {!sel.length && (
             <p>
               조건에 맞는 내역이 없습니다. 전체 내역 또는 새 업무를 선택하세요.
