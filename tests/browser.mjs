@@ -602,6 +602,22 @@ try {
     await page
       .getByText("반영 가능 0건 · 옵션 확인 0건 · 입력 오류 1건")
       .waitFor();
+    // 날짜 서식 칸은 연도-월-일로 읽고, 열 수 없는 파일은 한국어로 안내한다
+    orderSheet.addRow(["A", "시연", new Date("2027-01-10T00:00:00Z"), "1", "A1", 1, "확인", "가상", "1", "", ""]);
+    orderSheet.getCell("C4").numFmt = "yyyy-mm-dd";
+    await page.getByLabel("주문 파일").setInputFiles({
+      name: "date.xlsx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: Buffer.from(await upload.xlsx.writeBuffer()),
+    });
+    await page.getByText(/· 2027-01-10 ·/).waitFor();
+    await page.getByLabel("주문 파일").setInputFiles({
+      name: "broken.xlsx",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("broken"),
+    });
+    await page.getByText("엑셀 파일을 열 수 없습니다").waitFor();
     const afterXlsx = await post("조회");
     assert.equal(afterXlsx.docs.filter((d) => d.external === "XL-1").length, 1);
     assert.equal(afterXlsx.docs.filter((d) => d.external === "XL-BAD").length, 0);

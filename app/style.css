@@ -1908,3 +1908,23 @@ aside footer .navIcon {
 .work .empty {
   margin: 4px 0 18px;
 }
+/* 가로로 든 휴대폰은 높이가 낮아 하단 바와 머리글을 줄이고 업무 영역을 넓힌다 */
+@media (max-width: 930px) and (max-height: 480px) and (orientation: landscape) {
+  .shell {
+    padding-bottom: calc(40px + max(5px, env(safe-area-inset-bottom)));
+  }
+  .shell header {
+    min-height: 46px;
+  }
+  aside {
+    padding-bottom: 60px;
+  }
+  aside footer {
+    padding: 5px 14px max(5px, env(safe-area-inset-bottom));
+  }
+  aside footer > * {
+    font-size: 14px;
+    min-height: 36px;
+    height: 36px;
+  }
+}

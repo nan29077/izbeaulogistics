@@ -393,3 +393,29 @@ test("세트 · 선조립 세트는 구성품 중 가장 빠른 소비기한을 
   eq(cell.qty, 3);
   eq(cell.expiry, "2027-03-31");
 });
+
+test("입력 · 글자 칸의 숫자는 글자로 저장하고 잘못된 시각은 거부한다", () => {
+  const { s, go, user } = make();
+  const v = { line: "1", channel: "자사몰", qty: 1, paid: "확인" };
+  const { id } = go("주문 수집", { ...v, external: 77, address: 12345 }, "logistics");
+  const d = s.docs.find((x) => x.id === id);
+  eq(d.external, "77");
+  eq(d.address, "12345");
+  for (const deadline of [5, "내일까지", "2027-13-40T10:00"])
+    assert.throws(
+      () => go("주문 수집", { ...v, external: "T1", address: "가상", deadline }, "logistics"),
+      Rule,
+    );
+  const ok = { ...v, external: "T2", address: "가상", deadline: "2027-01-10T10:00" };
+  go("주문 수집", ok, "logistics");
+  wave(s, user("logistics"), view(s, user("logistics")).docs);
+  go("위치 등록", { to: "F-01-01", zone: 7 }, "logistics");
+  eq(s.places["F-01-01"].zone, "7");
+});
+
+test("이름 · 직원 화면에는 담당자 이름을, 브랜드에는 본인 이름만 보낸다", () => {
+  const { s, user } = make();
+  const name = (id) => s.users.find((x) => x.id === id).name;
+  eq(view(s, user("logistics")).people.cs, name("cs"));
+  assert.deepEqual(view(s, user("brand-a")).people, { "brand-a": name("brand-a") });
+});

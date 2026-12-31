@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { createContext, useContext, useState, useRef, useEffect } from "react";
 import { documentGroups } from "../lib/overview.mjs";
 import { Camera, Labels } from "./Tools";
 import { parseScan, matchesItem } from "../lib/scan.mjs";
@@ -285,7 +285,17 @@ const names = {
   "계약 조건": { end: "계약 종료일 (비우면 유지)" },
 };
 const count = (n) => (typeof n === "number" ? n.toLocaleString("ko-KR") : n);
+// 담당자·상품·브랜드 번호를 화면과 엑셀에서 같은 이름으로 바꾼다
+const nameOf = (data, k, v) => {
+  if (["agent", "worker", "actor", "by", "creator", "fromWorker"].includes(k))
+    return data?.people?.[v] || v;
+  if (k === "item") return data?.items.find((i) => i.id === v)?.name || v;
+  if (k === "brand") return data?.brands.find((b) => b.id === v)?.name || v;
+  return v;
+};
+const Names = createContext<any>(null);
 function Fields({ row }) {
+  const data = useContext(Names);
   return (
     <dl>
       {Object.entries(row)
@@ -307,7 +317,7 @@ function Fields({ row }) {
                   : "아니요"
                 : typeof v === "number"
                   ? v.toLocaleString("ko-KR")
-                  : stamp(v)}
+                  : stamp(nameOf(data, k, v))}
             </dd>
           </div>
         ))}
@@ -838,6 +848,13 @@ function Orders({ data, run, warn }) {
   );
 }
 export default function Work(props) {
+  return (
+    <Names.Provider value={props.data}>
+      <Desk {...props} />
+    </Names.Provider>
+  );
+}
+function Desk(props) {
   const { data, open, run, page, id, warn } = props,
     { me, items, docs, boxes, moves, holds, accounts, brands, tasks } = data;
   const [tab, choose] = useState(menus[page] || page),
@@ -1046,7 +1063,7 @@ export default function Work(props) {
                     : "아니요"
                   : typeof v === "number"
                     ? v
-                    : stamp(v);
+                    : stamp(nameOf(data, k, v));
           }),
         );
     }
@@ -1217,6 +1234,12 @@ export default function Work(props) {
           대시보드로
         </button>
       </div>
+      {tab === "상세" && !d && work === "전체" && /^\S+-\S+$/.test(id) && (
+        <p className="notice" role="status">
+          {id} 내역을 찾을 수 없습니다. 담당이 바뀌었거나 볼 수 없는
+          문서입니다. 아래 전체 내역에서 확인하세요.
+        </p>
+      )}
       {!d && (
         <>
           <form

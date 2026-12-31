@@ -479,11 +479,23 @@ export async function readRows(file: File) {
   if (/\.xlsx$/i.test(file.name)) {
     const Excel = await import("exceljs");
     const book = new Excel.Workbook();
-    await book.xlsx.load(await file.arrayBuffer());
+    try {
+      await book.xlsx.load(await file.arrayBuffer());
+    } catch {
+      throw Error("엑셀 파일을 열 수 없습니다. xlsx 형식으로 다시 저장하세요");
+    }
+    if (!book.worksheets[0]) throw Error("엑셀에 시트가 없습니다");
     const rows: any[] = [];
     book.worksheets[0].eachRow((row) => {
       const r: string[] = [];
-      row.eachCell((cell, i) => (r[i - 1] = cell.text));
+      // 날짜 서식 칸은 영문 날짜 대신 연도-월-일로 읽는다
+      row.eachCell((cell, i) => {
+        const value = cell.result ?? cell.value;
+        r[i - 1] =
+          value instanceof Date
+            ? value.toISOString().slice(0, 10)
+            : cell.text;
+      });
       rows.push(r);
     });
     return rows;
