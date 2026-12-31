@@ -1882,3 +1882,29 @@ aside footer .navIcon {
     padding-block: 4px;
   }
 }
+
+/* 없는 주소 안내와 빈 내역 */
+.missing {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: linear-gradient(160deg, #fff6fa, #f1f8ff);
+}
+.missing .panel {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  padding: 36px 32px;
+}
+.missing h1 {
+  font-size: 22px;
+}
+.missing p,
+.work .empty {
+  color: var(--muted);
+}
+.work .empty {
+  margin: 4px 0 18px;
+}

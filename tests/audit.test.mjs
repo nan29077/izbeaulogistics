@@ -8,6 +8,8 @@ import { auth, identity, dateOrEmpty } from "../lib/auth.mjs";
 import { view } from "../lib/service.mjs";
 import { parseScan } from "../lib/scan.mjs";
 import { decodeText } from "../lib/text.mjs";
+import { wave } from "../lib/advanced.mjs";
+import { init, transaction } from "../lib/db.mjs";
 process.env.IZ_TEST = "1";
 const eq = assert.equal;
 const sample = seed();
@@ -172,4 +174,125 @@ test("파일 · 한국어 엑셀 CSV(EUC-KR)와 UTF-8을 모두 읽는다", () =
   const euc = Uint8Array.from([0xc1, 0xd6, 0xb9, 0xae]);
   eq(decodeText(euc), "주문");
   eq(decodeText(new TextEncoder().encode("\ufeff주문")), "주문");
+});
+
+// 2026-12-31 전체 점검에서 재현한 오류의 회귀 시험
+const collect = (go, v = {}) =>
+  go("주문 수집", { external: "HOLD-" + Math.random(), qty: 2, address: "시연", ...v }, "logistics");
+
+test("주문 · 결제·주소·재고 보류를 사유를 해소한 뒤 예약으로 바꾼다", () => {
+  const { s, go, seen } = make();
+  const unpaid = collect(go, { paid: "미확인", address: "" });
+  eq(unpaid.hold, "결제 미확인");
+  assert.ok(seen("logistics", unpaid.id).actions.includes("보류 해제"));
+  const id = unpaid.id;
+  assert.throws(() => go("보류 해제", { id, paid: "미확인" }, "logistics"), /결제/);
+  assert.throws(() => go("보류 해제", { id, paid: "확인" }, "logistics"), /배송지/);
+  const before = stock(s, s.items[0]).available;
+  eq(go("보류 해제", { id, paid: "확인", address: "서울 1" }, "logistics").state, "예약");
+  eq(stock(s, s.items[0]).available, before - 2);
+  const big = collect(go, { qty: "1,000" });
+  eq(big.qty, 1000);
+  eq(big.hold, "재고 부족");
+  assert.throws(() => go("보류 해제", { id: big.id }, "logistics"), /부족/);
+});
+
+test("주문 · 인계 뒤 요청한 새 배송지를 남기고 목록에는 노출하지 않는다", () => {
+  const { s, go, seen } = make();
+  const id = "O-081";
+  go("주소 변경", { id, address: "부산 새주소" }, "cs");
+  eq(s.docs.find((d) => d.id === id).requestedAddress, "부산 새주소");
+  for (const role of ["cs", "superadmin", "brand-a"])
+    assert.ok(!JSON.stringify(seen(role, id)).includes("부산 새주소"));
+});
+
+test("상담 · 환불 결과를 기다리며 단계를 바꿔도 결과를 등록하고 종결은 막는다", () => {
+  const { go, seen } = make();
+  const { id } = go("상담 생성", { parent: "O-080", title: "파손", qty: 1 }, "cs");
+  assert.ok(!seen("cs", id).actions.includes("환불 결과"));
+  go("환불 요청", { id }, "cs");
+  go("상담 처리", { id, status: "고객 안내" }, "cs");
+  assert.throws(() => go("상담 처리", { id, status: "종결" }, "cs"), /환불 결과/);
+  go("환불 결과", { id, refundStatus: "완료", refundAmount: "12,000", note: "확인" }, "cs");
+  eq(seen("cs", id).refundAmount, 12000);
+  eq(go("상담 처리", { id, status: "종결" }, "cs").state, "종결");
+});
+
+test("상담 · 내보내기 전에 취소한 재발송은 다시 처리할 수 있다", () => {
+  const { go } = make();
+  const { id } = go("상담 생성", { parent: "O-080", title: "누락", qty: 1 }, "cs");
+  const { reship } = go("재발송", { id, qty: 1 }, "cs");
+  go("상담 처리", { id, status: "확인 중" }, "cs");
+  assert.throws(() => go("재발송", { id, qty: 1 }, "cs"), Rule);
+  go("취소", { id: reship, note: "주소 오류" }, "cs");
+  assert.notEqual(go("재발송", { id, qty: 1 }, "cs").reship, reship);
+});
+
+test("상담 · 브랜드가 반려한 상담과 두 번째 CS 담당자의 접수가 업무 목록에 남는다", () => {
+  const { s, go, seen, user } = make();
+  const { id } = go("상담 생성", { parent: "O-080", title: "교환", qty: 1 }, "cs");
+  go("승인 요청", { id, note: "검토" }, "cs");
+  go("브랜드 회신", { id, answer: "반려", note: "기간 경과" }, "brand-a");
+  const busy = view(s, user("cs")).kpis[1].list.map((x) => x.id);
+  assert.ok(busy.includes(id));
+  const first = s.users.find((u) => u.id === "cs");
+  const next = s.users.find((u) => u.id === "staff-9");
+  next.grants = structuredClone(first.grants);
+  first.disabled = true;
+  const o = collect(go);
+  eq(o.agent, "staff-9");
+  assert.ok(seen("logistics", o.id));
+});
+
+test("반품 · 오지 않은 수량의 회수를 끝내고 다시 접수한다", () => {
+  const { go } = make();
+  const v = { id: "O-080", tracking: "R-1" };
+  const back = go("반품 접수", { ...v, qty: 93 }, "cs");
+  assert.throws(() => go("반품 접수", { ...v, qty: 1 }, "cs"), /초과/);
+  assert.throws(() => go("회수 종료", { id: back.id }, "logistics"), Rule);
+  go("반품 도착", { id: back.id, qty: 3, lot: "L01" }, "warehouse");
+  go("판정", { id: back.id, good: 3, to: "A-03-02" }, "warehouse");
+  const done = go("회수 종료", { id: back.id, note: "미입고" }, "logistics");
+  eq(done.state, "판정 완료");
+  eq(done.qty, 3);
+  assert.throws(() => go("반품 접수", { ...v, qty: 91 }, "cs"), /초과/);
+  eq(go("반품 접수", { ...v, qty: 90 }, "cs").state, "회수 요청");
+});
+
+test("피킹 동선 · 일부만 꺼낸 주문의 남은 수량도 안내한다", () => {
+  const { s, go, user } = make();
+  const u = user("warehouse");
+  const units = () => wave(s, u, view(s, u).docs).units;
+  const before = units();
+  go("피킹", { id: "O-083", scan: "0000050", lot: "L01", qty: 100, from: "A-03-02", basket: "1" }, "warehouse");
+  eq(units(), before - 100);
+});
+
+test("계정 · 만료 계정은 기한을, 끝난 계약은 종료일을 고쳐 다시 연다", () => {
+  const { s, go, user } = make();
+  const admin = user("superadmin");
+  const confirm = s.users.find((x) => x.id === "superadmin").name;
+  const u = s.users.find((x) => x.id === "staff-5");
+  Object.assign(u, { until: "2026-01-31", disabled: true });
+  assert.throws(() => auth(s, "해제", { id: u.id, confirm }, "", admin), /기한/);
+  const grant = { ...u.grants[0], id: u.id, email: u.email, until: "2099-12-31", confirm };
+  auth(s, "권한 변경", grant, "", admin);
+  eq(u.disabled, true);
+  auth(s, "해제", { id: u.id, confirm }, "", admin);
+  eq(u.disabled, false);
+  const brand = s.brands[0];
+  brand.end = "2026-01-31";
+  go("계약 조건", { brand: "A", centers: "1센터", end: "" }, "superadmin");
+  eq(brand.end, "2026-01-31");
+  go("계약 조건", { brand: "A", centers: "1센터", end: "2099-12-31" }, "superadmin");
+  eq(brand.end, "2099-12-31");
+});
+
+test("DB · 연결이 끊겨도 서버가 종료되지 않고 다시 연결한다", async () => {
+  process.env.IZ_SPACE = "qa-audit-" + process.pid;
+  await init(seed());
+  await assert.rejects(
+    transaction((_, c) => c.query("select pg_terminate_backend(pg_backend_pid())"), false),
+  );
+  eq(await transaction((s) => s.items.length, false), 3);
 });

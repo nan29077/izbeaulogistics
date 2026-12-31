@@ -27,7 +27,22 @@ async function control(step) {
 node("scripts/setup.mjs");
 try {
   await control("start");
-  if (process.argv[2] === "walkthrough") node("tests/walkthrough.mjs", ...process.argv.slice(3));
+  // walkthrough all은 한 서버에서 데스크톱 전체와 휴대폰 화면 열기를 동시에 확인한다.
+  // 휴대폰 저장 흐름은 시연 자료를 새로 써야 하므로 walkthrough mobile flow로 따로 실행한다.
+  if (process.argv[2] === "walkthrough" && process.argv[3] === "all") {
+    const codes = await Promise.all(
+      [[], ["mobile", "explore"]].map(
+        (args) =>
+          new Promise((done) =>
+            spawn(process.execPath, ["tests/walkthrough.mjs", ...args], {
+              stdio: "inherit",
+              windowsHide: true,
+            }).on("exit", done),
+          ),
+      ),
+    );
+    if (codes.some(Boolean)) process.exitCode = 1;
+  } else if (process.argv[2] === "walkthrough") node("tests/walkthrough.mjs", ...process.argv.slice(3));
   else node("tests/browser.mjs", process.argv[2] || "e2e");
 } finally {
   await control("stop");

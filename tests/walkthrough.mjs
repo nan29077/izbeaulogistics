@@ -9,7 +9,10 @@ import { templates } from "../lib/seed.mjs";
 // 격리 검수 서버가 아니면 창을 열고 닫기만 하고 저장하는 업무 흐름은 건너뛴다
 const isolated = !!process.env.IZ_SPACE?.startsWith("qa-");
 // node tests/serve.mjs walkthrough mobile 은 390×844 터치 화면으로 같은 점검을 한다
-const mobile = process.argv[2] === "mobile";
+const args = process.argv.slice(2);
+const mobile = args.includes("mobile");
+// explore는 화면 열기만, flow는 저장 흐름만 실행한다. 둘 다 없으면 모두 실행한다
+const only = args.find((x) => ["explore", "flow"].includes(x));
 const base = "http://localhost:3097";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const problems = [],
@@ -330,13 +333,14 @@ try {
       }
       console.log("역할", r.id, Math.round((Date.now() - at) / 1000) + "초");
     });
-  await visit(first);
-  await Promise.all(
+  if (only !== "flow") await visit(first);
+  if (only !== "flow") await Promise.all(
     [0, 1, 2].map(async () => {
       while (rest.length) await visit(rest.shift());
     }),
   );
-  if (isolated) {
+  if (only === "explore") console.log("화면 열기만 확인");
+  else if (isolated) {
     console.log("업무 흐름");
     await current.run({ role: "" }, flow);
   } else console.log("미리보기 서버 · 저장하는 업무 흐름 생략");
@@ -346,7 +350,7 @@ try {
   await browser.close();
   mkdirSync("artifacts/qa", { recursive: true });
   writeFileSync(
-    "artifacts/qa/walkthrough.json",
+    "artifacts/qa/walkthrough" + args.map((x) => "-" + x).join("") + ".json",
     JSON.stringify({ visited, problems }, null, 1),
   );
   console.log("확인", visited.length, "곳 · 문제", problems.length, "건");

@@ -4,6 +4,7 @@ import { documentGroups } from "../lib/overview.mjs";
 import { Camera, Labels } from "./Tools";
 import { parseScan, matchesItem } from "../lib/scan.mjs";
 import { fields, boxFor, pickingLeft } from "../lib/permissions.mjs";
+import { plainNumber } from "../lib/text.mjs";
 import { authPrompt, imageFile, readRows } from "./Forms";
 import { ask as askText, notice, useModal } from "./Dialog";
 import { values } from "./Client";
@@ -167,6 +168,8 @@ const labels = {
   shipped: "인계 시각",
   warehouse: "창고",
   refund: "환불",
+  carrierChange: "배송지 변경",
+  requested: "접수 수량",
   before: "전산 수량",
   id: "번호",
   kind: "구분",
@@ -248,7 +251,7 @@ const selects = {
   policy: ["회수 후 출고", "선출고"],
   refundStatus: ["완료", "거절"],
   type: ["감소", "증가", "폐기", "공급처 반송", "소유권 변경"],
-  transport: ["차량 배송", "택배"],
+  transport: ["차량 배송", "택배", "직접 전달"],
   paid: ["확인", "미확인"],
   delivery: ["집하", "배송 중", "배송 완료", "지연", "미집하", "반송", "분실"],
   priority: ["보통", "긴급"],
@@ -274,6 +277,13 @@ const stamp = (value) =>
   Number.isFinite(Date.parse(value))
     ? kst.format(new Date(value))
     : String(value);
+// 같은 칸도 업무에 따라 뜻이 다르면 그 업무의 이름으로 보여 준다
+const names = {
+  "요율 등록": { date: "적용일", base: "기본 포장비 (상자)", extra: "추가 피킹 (개)" },
+  "조정 반영": { delta: "조정 금액 (원, 차감은 -)" },
+  "보류 해제": { address: "새 배송지 (바꿀 때만)" },
+  "계약 조건": { end: "계약 종료일 (비우면 유지)" },
+};
 function Fields({ row }) {
   return (
     <dl>
@@ -321,6 +331,10 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
   const modal = useModal();
   const [file, attach] = useState("");
   const [selectedItem, setSelectedItem] = useState(item);
+  // 계약 조건은 고른 화주의 현재 값을 채워, 비워 둔 칸이 기존 조건을 지우지 않게 한다
+  const terms = name === "계약 조건";
+  const [contract, setContract] = useState(data.brands[0]?.id);
+  const party = terms && data.brands.find((b) => b.id === contract);
   const p =
     data.items.find((i) => i.id === (doc?.item || selectedItem)) ||
     data.items[0];
@@ -333,7 +347,14 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     (n, x) => n + (x.lot === lot ? x.qty : 0),
     0,
   );
+  const rate = data.brands.find((x) => x.id === p?.brand)?.rates?.at(-1);
   const initial = {
+    ...(name === "요율 등록" && {
+      inboundRate: rate?.inboundRate,
+      returnRate: rate?.returnRate,
+      storageRate: rate?.storageRate,
+      materialRate: rate?.materialRate,
+    }),
     sku: doc?.pendingSku || (doc && p?.sku),
     item: p?.id,
     date: doc?.date || data.day,
@@ -367,6 +388,12 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
     cost: 0,
     worker: doc?.worker,
     good: doc?.pending,
+    paid: name === "보류 해제" ? "미확인" : undefined,
+    ...(party && {
+      centers: (party.centers || ["1센터"]).join(", "),
+      contractActions: party.actions?.join(", "),
+      end: party.end,
+    }),
   };
   const options = {
     ...selects,
@@ -487,12 +514,14 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
           ].map((k) => (
             <label
               key={
-                ["lot", "from", "center", "base", "extra"].includes(k)
+                /^(lot|from|center|base|extra|.*Rate)$/.test(k)
                   ? k + selectedItem
-                  : k
+                  : terms && k !== "brand"
+                    ? k + contract
+                    : k
               }
             >
-              {labels[k]}
+              {names[name]?.[k] || labels[k]}
               {options[k] ? (
                 <select
                   name={k}
@@ -501,7 +530,9 @@ function Action({ name, data, run, close, doc, item, warn, open }) {
                   onChange={
                     k === "item"
                       ? (e) => setSelectedItem(e.target.value)
-                      : undefined
+                      : terms && k === "brand"
+                        ? (e) => setContract(e.target.value)
+                        : undefined
                   }
                 >
                   {options[k].map((x) => (
@@ -594,6 +625,7 @@ function Orders({ data, run, warn }) {
       seller,
       broadcast,
     ]) => {
+      qty = plainNumber(qty);
       const matches = data.items.filter(
         (p) =>
           p.brand === brand &&
@@ -910,8 +942,11 @@ export default function Work(props) {
       if (hits.length > 1) warn("같은 코드입니다. 소유자를 선택하세요");
     } else {
       choose("전체");
-      const found = docs.some((x) => matchesDoc(x, val.trim().toLowerCase()));
+      // 한글 입력 상태로 찍힌 문서·운송장 번호는 영문으로 되돌려 찾는다
+      const has = (x) => docs.some((o) => matchesDoc(o, x.trim().toLowerCase()));
+      const found = has(val) || has(q);
       signal(found);
+      if (!has(val) && found) search(q);
       if (!found) warn("미등록 코드입니다. 상품과 소유자를 확인하세요.");
     }
     input.current?.select();
@@ -946,8 +981,9 @@ export default function Work(props) {
       <em>{x.state || x.billing}</em>
     </button>
   );
+  const brandName = (x) => brands.find((b) => b.id === x)?.name || x;
   const events = (arr) =>
-    arr.map((x, i) => (
+    !arr.length ? <p className="empty">내역이 없습니다.</p> : arr.map((x, i) => (
       <section className="panel" key={i}>
         <Fields row={x} />
       </section>
@@ -1016,11 +1052,14 @@ export default function Work(props) {
               {u.grants
                 .map(
                   (g) =>
-                    g.brand +
+                    (g.brand === "*" ? "전체 브랜드" : brandName(g.brand)) +
                     " / " +
-                    g.template +
+                    (data.roles.find((t) => t.id === g.template)?.name ||
+                      g.template) +
                     " / " +
-                    (g.warehouse || "1센터") +
+                    (g.warehouse === "*"
+                      ? "전체 센터"
+                      : g.warehouse || "1센터") +
                     (g.zones ? " " + g.zones.join(",") + "구역" : "") +
                     (g.limit ? " · 상한 " + g.limit : ""),
                 )
@@ -1273,7 +1312,9 @@ export default function Work(props) {
                   엑셀 저장
                 </button>
               )}
-              <button onClick={() => window.print()}>인쇄</button>
+              <button className="soft" onClick={() => window.print()}>
+                인쇄
+              </button>
             </div>
           )}
           {data.create.includes("주문 수집") &&
@@ -1310,7 +1351,7 @@ export default function Work(props) {
                       ].toLocaleString("ko-KR")}
                       개
                     </summary>
-                    <Fields row={p} />
+                    <Fields row={{ ...p, brand: brandName(p.brand) }} />
                     {id === "3" && (
                       <>
                         <p>
@@ -1362,17 +1403,23 @@ export default function Work(props) {
                 미등록 상태입니다. 다시 제출할 때 등록된 옵션을 입력하세요.
               </p>
             )}
-            <Fields row={d} />
+            <Fields
+              row={{ ...d, brand: brandName(d.brand), item: p?.name || d.item }}
+            />
             <Labels {...{ run, data, p, doc: d, warn }} />
             <div className="actions">
               {act(d)}
               {d.parent && docs.some((x) => x.id === d.parent) && (
-                <button onClick={() => open("상세", d.parent)}>
+                <button
+                  className="soft"
+                  onClick={() => open("상세", d.parent)}
+                >
                   원문서 열기
                 </button>
               )}
               {d.kind === "주문" && (me.admin || me.template === "cs") && (
                 <button
+                  className="soft"
                   onClick={async () => {
                     const r = await run("원문", { id: d.id });
                     if (r) await notice(r.address);
@@ -1381,7 +1428,9 @@ export default function Work(props) {
                   배송지 원문
                 </button>
               )}
-              <button onClick={() => window.print()}>인쇄</button>
+              <button className="soft" onClick={() => window.print()}>
+                인쇄
+              </button>
             </div>
             {d.amount && (
               <>
@@ -1468,7 +1517,7 @@ export default function Work(props) {
           )}
         </>
       ) : work === "감사" && me.admin ? (
-        events(audit)
+        events(audit.map((x) => ({ ...x, at: x.stamp })))
       ) : work === "연동" && me.admin ? (
         <section className="panel">
           <h2>로컬 모의 연동 · 실제 발송 꺼짐</h2>
@@ -1618,7 +1667,7 @@ export default function Work(props) {
               ))}
             </select>
             <h3>재고와 판매 가능량 · 개</h3>
-            <Fields row={p} />
+            <Fields row={{ ...p, brand: brandName(p.brand) }} />
             <Labels key={p.id} {...{ run, data, p, doc: null, warn }} />
             <h3>보관 위치 · 선기한 순</h3>
             <div className="actions">
@@ -1705,7 +1754,8 @@ export default function Work(props) {
               key={m.id}
               onClick={() => open("상세", m.doc)}
             >
-              {m.reason} · {m.qty}개 · {m.from} → {m.to} · {m.doc} · {m.lot}
+              {m.reason} · {m.qty}개 · {m.from || "외부"} →{" "}
+              {m.to || "외부"} · {m.doc} · {m.lot}
             </button>
           ))}
           {events(holds.filter((h) => h.item === sku))}
@@ -1713,7 +1763,7 @@ export default function Work(props) {
       ) : ["업무 비서", "보고서", "손익 분석"].includes(work) ? (
         <section className="panel">
           <h2>
-            {work} · {period || "전체 기간"} 이후
+            {work} · {period ? period + " 이후" : "전체 기간"}
           </h2>
           <button
             className="soft"

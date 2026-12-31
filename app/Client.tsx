@@ -415,7 +415,9 @@ export default function Client({ path, landing, demo, iosChrome }) {
       : path === "/settings/profile"
         ? -1
         : page
-          ? me?.menu.indexOf(page)
+          ? me && me.menu.includes(page)
+            ? me.menu.indexOf(page)
+            : -2 // 상세·탭처럼 메뉴에 없는 화면은 아무 메뉴도 선택하지 않는다
           : 0;
   const props = { data, open, run, warn, path, id, page };
   return (
